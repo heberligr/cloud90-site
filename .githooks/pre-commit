@@ -1,0 +1,19 @@
+#!/bin/sh
+# Blocks commits that would publish a GitHub token, the workspace data file or an email address.
+# Enable once per clone:  git config core.hooksPath .githooks
+staged=$(git diff --cached --name-only --diff-filter=ACM)
+[ -z "$staged" ] && exit 0
+fail=0
+if git diff --cached -U0 | grep -E '^\+' | grep -E -q 'github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}'; then
+  echo "pre-commit: a GitHub token is in the staged changes. Remove it before committing." >&2
+  fail=1
+fi
+if echo "$staged" | grep -E -q '(^|/)workspace\.json$|backup.*\.json$'; then
+  echo "pre-commit: workspace data or a backup is staged. It belongs only in the private data repo." >&2
+  fail=1
+fi
+if git diff --cached -U0 -- . ':(exclude)README.md' | grep -E '^\+' | grep -E -q '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z.]{2,}'; then
+  echo "pre-commit: an email address is in the staged changes. This repo is public." >&2
+  fail=1
+fi
+exit $fail
