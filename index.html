@@ -616,7 +616,9 @@ input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 0 0 4px var(-
 .danger-txt{color:var(--high)}
 .danger-txt:hover{background:var(--high-soft);color:var(--high)}
 .frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.frow.three{grid-template-columns:1.4fr 1fr 1fr}
+.frow.three{grid-template-columns:1fr 1fr}
+.frow.three>:first-child{grid-column:1/-1}
+.frow>*{min-width:0}
 .form-modal{max-width:540px}
 .form-modal .modal-body{max-height:min(64vh,600px);overflow-y:auto}
 .form-modal .flabel{margin-top:12px}
@@ -1630,8 +1632,9 @@ const todayY=()=>ymd(new Date());
 const addDays=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
 const fmtDay=s=>parseYmd(s).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 const fmtTime=t=>{if(!t)return '';const [h,m]=t.split(':').map(Number);const d=new Date();d.setHours(h,m,0,0);return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})};
-const EVT=[['meeting','Team meeting','#2B7FFF'],['client','Client','#E8618C'],['deadline','Deadline','#E5484D'],['build','Build session','#1F8A5B'],['milestone','Milestone','#C98A1B'],['other','Other','#8B94A4']];
-const evtType=k=>EVT.find(e=>e[0]===k)||EVT[5];
+const EVT=[['meeting','Team meeting','#2B7FFF'],['client','Client','#E8618C'],['deadline','Deadline','#E5484D'],['build','Build session','#1F8A5B'],['milestone','Milestone','#C98A1B'],['interview','New member interview','#7C5CFF',45],['returning','Returning member interview','#0E9AA7',15],['other','Other','#8B94A4']];
+const addMin=(t,m)=>{const [h,mm]=t.split(':').map(Number);const x=Math.min(23*60+59,h*60+mm+m);return pad(Math.floor(x/60))+':'+pad(x%60)};
+const evtType=k=>EVT.find(e=>e[0]===k)||EVT.find(e=>e[0]==='other');
 const PRI=[['high','High'],['med','Medium'],['low','Low']];
 const STATUS=[['todo','To do'],['doing','In progress'],['done','Done']];
 const AREAS=['Pod','Necklace','Charger','Testing','Client','Team','Other'];
@@ -1760,13 +1763,18 @@ function eventModal(e,date){
     <div class="modal-body">
       <label class="flabel" for="fTitle">Title</label><input class="tinput" id="fTitle" placeholder="Team sync, client check‑in, build night…"><p class="ferr" id="fErr" aria-live="polite"></p>
       <div class="frow three"><div><label class="flabel" for="fDate">Date</label><input class="tinput" id="fDate" type="date"></div><div><label class="flabel" for="fStart">Start</label><input class="tinput" id="fStart" type="time"></div><div><label class="flabel" for="fEnd">End</label><input class="tinput" id="fEnd" type="time"></div></div>
-      <span class="flabel">Type</span><div class="type-pick" role="radiogroup" aria-label="Type">${EVT.map(t=>`<label><input type="radio" name="fType" value="${t[0]}" ${v.type===t[0]?'checked':''}><span><i style="background:${t[2]}"></i>${t[1]}</span></label>`).join('')}</div>
+      <span class="flabel">Type</span><div class="type-pick" role="radiogroup" aria-label="Type">${EVT.map(t=>`<label><input type="radio" name="fType" value="${t[0]}" ${v.type===t[0]?'checked':''}><span><i style="background:${t[2]}"></i>${t[1]}</span></label>`).join('')}</div><p class="fhint" id="fDurHint" aria-live="polite"></p>
       <label class="flabel" for="fLoc">Location <span>(optional)</span></label><input class="tinput" id="fLoc" placeholder="Room, Zoom link, shop">
       <label class="flabel" for="fNotes">Notes <span>(optional)</span></label><textarea class="tinput" id="fNotes" rows="3" placeholder="Agenda, prep, who’s coming"></textarea>
     </div>
     <div class="modal-foot">${e?`<button type="button" class="btn btn-ghost danger-txt" data-m="del" style="margin-right:auto">${ic('i-trash')}Delete</button>`:''}<button type="button" class="btn btn-secondary" data-m="cancel">Cancel</button><button type="submit" class="btn btn-primary">${e?'Save':'Add event'}</button></div></form></div>`,{onOpen:el=>{
     $('#fTitle',el).value=v.title;$('#fDate',el).value=v.date;$('#fStart',el).value=v.start||'';$('#fEnd',el).value=v.end||'';$('#fLoc',el).value=v.location||'';$('#fNotes',el).value=v.notes||'';
     el.querySelector('[data-m=x]').onclick=closeModal;el.querySelector('[data-m=cancel]').onclick=closeModal;
+    const durOf=()=>evtType((el.querySelector('input[name=fType]:checked')||{}).value)[3];
+    const hint=()=>{const m=durOf(),st=$('#fStart',el).value,en=$('#fEnd',el).value;$('#fDurHint',el).textContent=!m?'':!st?`${m}‑minute slot: pick a start time and the end time fills in.`:en===addMin(st,m)?`${m}‑minute slot: ends at ${fmtTime(en)}. You can still change the end time.`:`Custom end time. A ${m}‑minute slot would end at ${fmtTime(addMin(st,m))}.`};
+    const setEnd=()=>{const m=durOf(),st=$('#fStart',el).value;if(m&&st)$('#fEnd',el).value=addMin(st,m);hint()};$('#fEnd',el).addEventListener('input',hint);$('#fEnd',el).addEventListener('change',hint);
+    el.querySelectorAll('input[name=fType]').forEach(r=>r.addEventListener('change',setEnd));$('#fStart',el).addEventListener('input',setEnd);$('#fStart',el).addEventListener('change',setEnd);
+    hint();
     const d=el.querySelector('[data-m=del]');if(d)d.onclick=()=>{closeModal();const i=cn.events.findIndex(x=>x.id===e.id);const [x]=cn.events.splice(i,1);saveCN();refresh();toast(`Deleted “${x.title}”`,'info',{label:'Undo',run:()=>{cn.events.splice(i,0,x);saveCN();refresh()}})};
     $('#fForm',el).addEventListener('submit',ev=>{ev.preventDefault();const title=$('#fTitle',el).value.trim(),date=$('#fDate',el).value;
       if(!title||!date){$('#fErr',el).textContent=!title?'Give the event a title.':'Pick a date.';(!title?$('#fTitle',el):$('#fDate',el)).focus();return}
