@@ -744,7 +744,7 @@ select.tinput{height:38px}
 .kind-sw.subsystem{background:var(--accent-soft);border-color:var(--accent)}
 .kind-sw.external{border-style:dashed;background:var(--surface-2)}
 .arch-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
-.arch-canvas{position:relative;height:calc(100vh - 290px);min-height:520px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm)}
+.arch-canvas{position:relative;height:calc(100vh - 340px);min-height:520px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm)}
 #archSvg{width:100%;height:100%;display:block;touch-action:none;cursor:default;outline:none;user-select:none;-webkit-user-select:none}
 #archSvg.panning{cursor:grabbing}
 #archSvg .gdot{fill:var(--line-2)}
@@ -787,6 +787,52 @@ select.tinput{height:38px}
 .howto li{margin:6px 0}
 .legend-k{display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink-2)}
 .legend-k span{display:flex;align-items:center;gap:8px}
+.subtabs{display:flex;gap:2px;margin:-8px 0 22px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.subtabs::-webkit-scrollbar{display:none}
+.subtabs a{position:relative;display:inline-flex;align-items:center;gap:7px;padding:10px 12px 11px;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;transition:color var(--dur)}
+.subtabs a:hover{color:var(--ink)}
+.subtabs a[aria-current="page"]{color:var(--ink)}
+.subtabs a[aria-current="page"]::after{content:"";position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px 2px 0 0;background:var(--accent)}
+.subtabs .count{font-size:11.5px;font-weight:600;min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;background:var(--surface-3);color:var(--muted)}
+/* interaction flow */
+.flow-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:16px}
+.flow-bar .spacer{flex:1}
+.flow-legend{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--muted)}
+.flow-list{display:flex;flex-direction:column;gap:12px;counter-reset:fl}
+.fcard{--sc:var(--accent);position:relative;display:grid;grid-template-columns:minmax(220px,320px) minmax(0,1fr);background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-sm);overflow:hidden;transition:border-color var(--dur)}
+.fcard:focus-within{border-color:var(--line-2)}
+.fcard::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--sc)}
+.fcard.src-user{--sc:#2B7FFF}.fcard.src-pod{--sc:#1D9E75}.fcard.src-station{--sc:#7F77DD}.fcard.src-safety{--sc:#E5484D}
+.src-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:0}
+.src-dot.user{background:#2B7FFF}.src-dot.pod{background:#1D9E75}.src-dot.station{background:#7F77DD}.src-dot.safety{background:#E5484D}
+.f-ev{padding:14px 16px 14px 18px;border-right:1px solid var(--line);background:var(--surface-2);display:flex;flex-direction:column;gap:8px}
+.f-ev-top{display:flex;align-items:center;gap:8px}
+.f-num{font:600 12px Inter,sans-serif;color:var(--sc);background:color-mix(in srgb,var(--sc) 13%,transparent);padding:2px 8px;border-radius:999px;font-variant-numeric:tabular-nums}
+.f-src{height:26px;border-radius:7px;border:1px solid var(--line-2);background:var(--surface);font:inherit;font-size:12.5px;font-weight:500;color:var(--ink-2);padding:0 6px}
+.f-act{margin-left:auto;display:flex;gap:0}
+.f-act .icon-btn{width:28px;height:28px}
+.f-act .icon-btn:disabled{opacity:.3;cursor:default}
+.f-in{display:block;width:100%;border:1px solid transparent;background:transparent;border-radius:8px;padding:5px 8px;margin:0 -8px;width:calc(100% + 16px);font:inherit;color:var(--ink);resize:none;overflow:hidden;line-height:1.45;transition:border-color var(--dur),background var(--dur),box-shadow var(--dur)}
+.f-in:hover{border-color:var(--line-2);background:var(--surface)}
+.f-in:focus{outline:none;border-color:var(--accent);background:var(--surface);box-shadow:0 0 0 3px var(--accent-ring)}
+.f-in::placeholder{color:var(--faint)}
+.f-title{font-family:Archivo,Inter,sans-serif;font-size:16px;font-weight:700;letter-spacing:-.01em}
+.f-detect{font-size:13px;color:var(--ink-2)}
+.f-lbl{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase}
+.f-cases{padding:8px 12px 10px}
+.f-case{display:grid;grid-template-columns:minmax(0,.9fr) 22px minmax(0,1.3fr) 28px;align-items:start;gap:6px 10px;padding:6px 4px;border-top:1px dashed var(--line)}
+.f-case:first-of-type{border-top:0}
+.f-case .f-arrow{color:var(--faint);margin-top:9px}
+.f-case .f-cell{display:flex;flex-direction:column;gap:1px;min-width:0}
+.f-case .f-cell .f-lbl{padding-left:0}
+.f-case .f-in{font-size:14px}
+.f-case .f-then .f-in{color:var(--ink)}
+.f-case .f-when .f-in{color:var(--ink-2)}
+.f-case .icon-btn{width:28px;height:28px;margin-top:4px;opacity:.55}
+.f-case:hover .icon-btn,.f-case:focus-within .icon-btn{opacity:1}
+.f-add{margin:4px 0 0 4px;height:30px;font-size:13px}
+@media (max-width:900px){.fcard{grid-template-columns:1fr}.f-ev{border-right:0;border-bottom:1px solid var(--line)}}
+@media (max-width:640px){.f-case{grid-template-columns:minmax(0,1fr) 28px}.f-case .f-arrow{display:none}.f-case .f-when{grid-column:1}.f-case .f-then{grid-column:1}.f-case .icon-btn{grid-column:2;grid-row:1}}
 @media (max-width:1080px){.cal-wrap,.arch-wrap{grid-template-columns:1fr}.agenda,.arch-insp{position:static}.arch-canvas{height:60vh}}
 @media (max-width:640px){.cday{min-height:64px;padding:3px}.cev{font-size:0;padding:0;height:6px;background:var(--c)}.cev i,.cev em{display:none}.frow,.frow.three{grid-template-columns:1fr}}
 
@@ -1378,7 +1424,7 @@ let route={view:'home'};
 let firstRender=true;
 function parseRoute(){
   const h=decodeURIComponent(location.hash.slice(1))||'home';
-  if(['home','members','tasks','calendar','roles','architecture','settings'].includes(h))return {view:h};
+  if(['home','members','tasks','calendar','roles','architecture','interactions','settings'].includes(h))return {view:h};
   for(const p of ALL_PROJECTS){
     if(h===p.id)return {view:'project',p,tab:'overview'};
     if(h.startsWith(p.id+'-')){const t=h.slice(p.id.length+1);if(TABS.some(x=>x[0]===t))return {view:'project',p,tab:t}}
@@ -1393,7 +1439,7 @@ window.addEventListener('hashchange',()=>render());
 function renderShell(){
   {const mc=$('#memCount'),n=(prefs.members||[]).length;mc.textContent=n;mc.hidden=!n;}
   {const tc=$('#taskCount'),tn=openTasks().length;tc.textContent=tn;tc.hidden=!tn;}
-  $$('[data-nav]').forEach(a=>{const key=route.view==='project'?(route.p.id==='cloud-ninety'?'cn-overview':''):route.view;const on=a.dataset.nav===key;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  $$('[data-nav]').forEach(a=>{const key=route.view==='project'?(route.p.id==='cloud-ninety'?'cn-overview':''):route.view==='interactions'?'architecture':route.view;const on=a.dataset.nav===key;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   const c=$('#crumbs');
   if(route.view==='home')c.innerHTML=`<span class="cur">Home</span>`;
   else if(route.view==='members')c.innerHTML=`<a href="#home">Home</a><span class="sep">/</span><span class="cur">Member review</span>`;
@@ -1620,7 +1666,7 @@ function onEstInput(inp){prefs.est[inp.dataset.est]=+inp.value;updateEstimator()
 
 /* ================= Cloud Ninety TL workspace ================= */
 const CN_KEY='generate-tl:cloud';
-function loadCN(){const d={tasks:[],events:[],roles:null,arch:null,semStart:null,feed:null,stamps:{},deleted:{}};try{return Object.assign(d,JSON.parse(localStorage.getItem(CN_KEY))||{})}catch(e){return d}}
+function loadCN(){const d={tasks:[],events:[],roles:null,arch:null,flows:null,semStart:null,feed:null,stamps:{},deleted:{}};try{return Object.assign(d,JSON.parse(localStorage.getItem(CN_KEY))||{})}catch(e){return d}}
 let cn=loadCN();let cnSaveT;
 function saveLocal(){try{localStorage.setItem(CN_KEY,JSON.stringify(cn))}catch(e){}}
 let syncT;
@@ -1901,8 +1947,96 @@ function archTemplate(){
   const skin=add('User’s skin','external',490,580),air=add('Ambient air','external',490,660);link(skin,sh,'heat in');link(air,ins,'heat gain');
   return {nodes:N,edges:E};
 }
+/* ---------- Interaction flow (events and responses) ---------- */
+const FSRC=[['user','User action'],['pod','Pod'],['station','Recharge station'],['safety','Safety']];
+const flowsData=()=>cn.flows||(cn.flows=[]);
+let flowSrc='all';
+function normFlow(f){const src=FSRC.some(s=>s[0]===f.source)?f.source:'user';
+  const cases=(Array.isArray(f.cases)?f.cases:[]).filter(c=>c&&typeof c==='object').map(c=>({id:c.id||uid('c'),when:String(c.when||''),then:String(c.then||'')}));
+  return Object.assign({},f,{title:String(f.title||''),source:src,detect:String(f.detect||''),cases})}
+function archTabs(on){const n=(cn.flows||[]).length,b=(cn.arch&&cn.arch.nodes||[]).length;
+  return `<nav class="subtabs" aria-label="Architecture views"><a href="#architecture" ${on==='architecture'?'aria-current="page"':''}>${ic('i-flow')}System architecture${b?`<span class="count">${b}</span>`:''}</a><a href="#interactions" ${on==='interactions'?'aria-current="page"':''}>${ic('i-bolt')}Interaction flow${n?`<span class="count">${n}</span>`:''}</a></nav>`}
+function flowTemplate(){
+  const E=(source,title,detect,cases)=>({id:uid('f'),source,title,detect,cases:cases.map(([when,then])=>({id:uid('c'),when,then}))});
+  return [
+    E('user','Pod placed in the recharge cup','Cradle switch, then the pod thermistor',[
+      ['Pod is already cold (PCM frozen, below its freeze point)','Maintain: hold the cold plate just below the freeze point at low power. Status light solid green.'],
+      ['Pod is partly or fully melted','Cool fully: run the Peltier at full power until the pod stays below the freeze point for the soak time, then switch to Maintain. Status light pulsing blue.'],
+      ['Pod isn’t seated (temperature doesn’t start dropping within a few minutes)','Stop full‑power cooling and show amber so the user reseats the pod.']]),
+    E('station','Pod finishes freezing','Pod thermistor below the freeze point for the soak time',[
+      ['Always','Switch that pod to Maintain. Status light solid green.']]),
+    E('user','Pod removed from the cup','Cradle switch opens',[
+      ['Another pod is still in the cup','Keep cooling for the remaining pod.'],
+      ['The cup is now empty','Turn the Peltier off. Run the fan until the hot side is near room temperature, then idle.']]),
+    E('station','Station powered on','Power applied',[
+      ['Always','Self‑test: read every thermistor and spin up the fan.'],
+      ['A sensor or the fan fails the test','Don’t start cooling. Status light red.'],
+      ['A pod is already in the cup','Handle it as “Pod placed in the recharge cup”.']]),
+    E('safety','Hot side overheats','Hot‑side thermistor above its limit',[
+      ['Always','Cut Peltier power and run the fan at full speed. Status light red.'],
+      ['Hot side cools below the reset temperature','Resume the mode it was in before.']]),
+    E('safety','Fan stalls','Fan speed (tach) signal drops out',[
+      ['Always','Cut Peltier power immediately. Status light red until the station is restarted.']]),
+    E('station','Battery low','Battery voltage below the cutoff',[
+      ['A pod is cooling fully','Stop cooling to protect the battery and show low battery.'],
+      ['Idle or maintaining','Show low battery; keep maintaining only while the battery allows.']]),
+    E('pod','Necklace put on','None (passive)',[
+      ['Pod is charged (PCM frozen)','PCM absorbs heat from the skin at its melt point: steady cooling, target 40+ minutes.'],
+      ['Pod is already melted','No cooling. The user swaps in a charged pod or recharges this one.']]),
+    E('pod','PCM fully melts while worn','None (passive): the pod stops feeling cool',[
+      ['Always','Pod warms toward skin temperature. The user recharges it in the cup or the fridge, never the freezer.']])
+  ];
+}
+function viewInteractions(){
+  const F=flowsData();const counts={};FSRC.forEach(s=>counts[s[0]]=F.filter(f=>f.source===s[0]).length);
+  const shown=F.map((f,i)=>[f,i]).filter(([f])=>flowSrc==='all'||f.source===flowSrc);
+  const opt=v=>FSRC.map(s=>`<option value="${s[0]}" ${v===s[0]?'selected':''}>${s[1]}</option>`).join('');
+  const card=([f,i])=>`<article class="fcard src-${f.source}" id="flow-${f.id}" data-flow="${f.id}">
+    <div class="f-ev">
+      <div class="f-ev-top"><span class="f-num">E${i+1}</span><label class="sr" for="fl-${f.id}-src">Source</label><select class="f-src" id="fl-${f.id}-src" data-ff="source">${opt(f.source)}</select>
+        <span class="f-act"><button class="icon-btn" type="button" data-action="flow-move" data-id="${f.id}" data-d="-1" aria-label="Move up" data-tip="Move up" ${i===0?'disabled':''}>${ic('i-up')}</button><button class="icon-btn" type="button" data-action="flow-move" data-id="${f.id}" data-d="1" aria-label="Move down" data-tip="Move down" ${i===F.length-1?'disabled':''}>${ic('i-chev-d')}</button><button class="icon-btn" type="button" data-action="flow-del" data-id="${f.id}" aria-label="Delete event" data-tip="Delete">${ic('i-trash')}</button></span></div>
+      <div><span class="f-lbl">Event</span><textarea class="f-in f-title" id="fl-${f.id}-title" data-ff="title" rows="1" placeholder="What happens, e.g. Pod placed in the cup" aria-label="Event">${esc(f.title)}</textarea></div>
+      <div><span class="f-lbl">Detected by</span><textarea class="f-in f-detect" id="fl-${f.id}-detect" data-ff="detect" rows="1" placeholder="Sensor or signal" aria-label="Detected by">${esc(f.detect)}</textarea></div>
+    </div>
+    <div class="f-cases">${f.cases.map((c,ci)=>`<div class="f-case">
+        <div class="f-cell f-when"><span class="f-lbl">If</span><textarea class="f-in" id="fl-${f.id}-${c.id}-when" data-ff="when" data-c="${c.id}" rows="1" placeholder="Condition, or Always" aria-label="Case ${ci+1} condition">${esc(c.when)}</textarea></div>
+        <span class="f-arrow" aria-hidden="true">${ic('i-arrow')}</span>
+        <div class="f-cell f-then"><span class="f-lbl">Then</span><textarea class="f-in" id="fl-${f.id}-${c.id}-then" data-ff="then" data-c="${c.id}" rows="1" placeholder="What the system does" aria-label="Case ${ci+1} response">${esc(c.then)}</textarea></div>
+        <button class="icon-btn" type="button" data-action="flow-case-del" data-id="${f.id}" data-c="${c.id}" aria-label="Remove case ${ci+1}" data-tip="Remove case">${ic('i-x')}</button></div>`).join('')}
+      <button class="btn btn-ghost f-add" type="button" data-action="flow-case-add" data-id="${f.id}">${ic('i-plus')}Add case</button></div>
+  </article>`;
+  return `<div class="view wide">${archTabs('interactions')}
+  <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">Interaction flow</h1><p class="sub">Every event Cloud Ninety responds to, and what it does in each case. Click any text to edit it.</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" data-action="flow-template">${ic('i-doc')}Load template</button><button class="btn btn-primary" type="button" data-action="flow-add">${ic('i-plus')}Add event</button></div></header>
+  ${F.length?`<div class="flow-bar"><div class="chips-row" role="group" aria-label="Filter by source"><button class="fchip" type="button" data-action="flow-src" data-src="all" aria-pressed="${flowSrc==='all'}">All <span class="n">${F.length}</span></button>${FSRC.map(s=>`<button class="fchip" type="button" data-action="flow-src" data-src="${s[0]}" aria-pressed="${flowSrc===s[0]}"><span class="src-dot ${s[0]}"></span>${s[1]} <span class="n">${counts[s[0]]}</span></button>`).join('')}</div></div>
+  <div class="flow-list">${shown.length?shown.map(card).join(''):`<div class="empty-state"><h3>No ${esc((FSRC.find(s=>s[0]===flowSrc)||[])[1]||'')} events</h3><p>Pick another filter, or add one.</p></div>`}</div>`
+  :`<div class="empty-state"><span class="e-ico">${ic('i-flow','ic-lg')}</span><h3>No events yet</h3><p>Start from the Cloud Ninety events (pod placed in the cup, overheating, and more) and edit them, or add your own.</p><button class="btn btn-primary" type="button" data-action="flow-template">${ic('i-doc')}Load template</button></div>`}
+  </div>`;
+}
+function autoGrow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+function initFlows(){if(route.view!=='interactions')return;$$('.f-in',app).forEach(autoGrow)}
+function flowEdit(el){const card=el.closest('[data-flow]');if(!card)return;const f=flowsData().find(x=>x.id===card.dataset.flow);if(!f)return;const k=el.dataset.ff;
+  if(k==='when'||k==='then'){const c=f.cases.find(x=>x.id===el.dataset.c);if(c)c[k]=el.value}else f[k]=el.value;
+  saveCN();
+  if(k==='source'){if(flowSrc!=='all'&&flowSrc!==el.value)flowSrc='all';refresh()}}
+document.addEventListener('input',e=>{const t=e.target;if(!t.matches||!t.matches('.f-in'))return;autoGrow(t);flowEdit(t)});
+document.addEventListener('change',e=>{const t=e.target;if(t.matches&&t.matches('.f-src'))flowEdit(t)});
+function flowAction(a){
+  const F=flowsData();const id=a.dataset.id;const i=F.findIndex(x=>x.id===id);const f=F[i];
+  switch(a.dataset.action){
+    case 'flow-add':{const n={id:uid('f'),source:flowSrc==='all'?'user':flowSrc,title:'',detect:'',cases:[{id:uid('c'),when:'',then:''}]};F.push(n);saveCN();refresh();const t=$(`#fl-${n.id}-title`);if(t){t.focus();t.scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'})}break}
+    case 'flow-template':{const run=()=>{const old=cn.flows;cn.flows=flowTemplate();flowSrc='all';saveCN();refresh();toast('Loaded the Cloud Ninety events','success',{label:'Undo',run:()=>{cn.flows=old;saveCN();refresh()}})};
+      F.length?confirmModal({title:'Replace your events?',body:'Loading the template replaces every event on this page. You can undo right after.',confirm:'Load template',run}):run();break}
+    case 'flow-del':{if(!f)break;F.splice(i,1);saveCN();refresh();toast(`Deleted ${f.title?'“'+f.title+'”':'the event'}`,'info',{label:'Undo',run:()=>{F.splice(i,0,f);saveCN();refresh()}});break}
+    case 'flow-move':{const j=i+(+a.dataset.d);if(!f||j<0||j>=F.length)break;[F[i],F[j]]=[F[j],F[i]];saveCN();refresh();$(`#flow-${id} [data-action="flow-move"][data-d="${a.dataset.d}"]:not(:disabled)`)?.focus();break}
+    case 'flow-case-add':{if(!f)break;const c={id:uid('c'),when:'',then:''};f.cases.push(c);saveCN();refresh();$(`#fl-${f.id}-${c.id}-when`)?.focus();break}
+    case 'flow-case-del':{if(!f)break;const ci=f.cases.findIndex(x=>x.id===a.dataset.c);if(ci<0)break;const [c]=f.cases.splice(ci,1);saveCN();refresh();if(c.when||c.then)toast('Case removed','info',{label:'Undo',run:()=>{f.cases.splice(ci,0,c);saveCN();refresh()}});break}
+    case 'flow-src':flowSrc=a.dataset.src;refresh();break;
+  }
+}
+
 function viewArchitecture(){
-  return `<div class="view wide">
+  return `<div class="view wide">${archTabs('architecture')}
   <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">System architecture</h1><p class="sub">Map Cloud Ninety’s subsystems and interfaces. Double‑click the canvas to add a block; drag a block’s dot onto another to connect them.</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" data-action="arch-template">${ic('i-doc')}Load template</button><button class="btn btn-ghost" type="button" data-action="arch-clear">${ic('i-trash')}Clear</button></div></header>
   <div class="arch-tools" role="toolbar" aria-label="Diagram tools">
@@ -2071,7 +2205,8 @@ const COLS={
   roles:{get:()=>cn.roles||[],set:v=>{cn.roles=v.length?v:null},ordered:true},
   members:{get:()=>prefs.members||[],set:v=>{prefs.members=v},ordered:true},
   nodes:{get:()=>(cn.arch&&cn.arch.nodes)||[]},
-  edges:{get:()=>(cn.arch&&cn.arch.edges)||[]}
+  edges:{get:()=>(cn.arch&&cn.arch.edges)||[]},
+  flows:{get:()=>cn.flows||[],ordered:true}
 };
 const feedCfg=()=>Object.assign({},FEED_DEFAULTS,cn.feed||{});
 const SINGLES={
@@ -2100,18 +2235,18 @@ function pruneDel(d){const cut=new Date(Date.now()-90*864e5).toISOString();const
 function docOf(){
   stamp();
   return {version:1,updatedAt:new Date().toISOString(),semStart:cn.semStart||null,
-    tasks:cn.tasks,events:cn.events,roles:cn.roles||[],arch:{nodes:COLS.nodes.get(),edges:COLS.edges.get()},
+    tasks:cn.tasks,events:cn.events,roles:cn.roles||[],arch:{nodes:COLS.nodes.get(),edges:COLS.edges.get()},flows:COLS.flows.get(),
     members:prefs.members||[],prefs:SINGLES.prefs(),feed:feedCfg(),stamps:cn.stamps||{},deleted:pruneDel(cn.deleted||{})};
 }
 function normDoc(o){
   if(!o||typeof o!=='object'||Array.isArray(o))throw new Error('That file isn’t a workspace backup.');
-  if(!['tasks','events','roles','arch','members','prefs'].some(k=>k in o))throw new Error('That file doesn’t look like a Cloud Ninety workspace backup.');
+  if(!['tasks','events','roles','arch','flows','members','prefs'].some(k=>k in o))throw new Error('That file doesn’t look like a Cloud Ninety workspace backup.');
   const arr=(v,p)=>(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object').map(x=>x.id?x:Object.assign({id:uid(p)},x));
   const byOrder=a=>a.map((x,i)=>[x,i]).sort((A,B)=>(A[0].order??A[1])-(B[0].order??B[1])).map(x=>x[0]);
   const A=o.arch&&typeof o.arch==='object'?o.arch:{};const P=o.prefs&&typeof o.prefs==='object'?o.prefs:{};
   return {version:1,semStart:typeof o.semStart==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.semStart)?o.semStart:null,
     tasks:arr(o.tasks,'t'),events:arr(o.events,'e'),roles:byOrder(arr(o.roles,'r')),members:byOrder(arr(o.members||P.members,'m')),
-    arch:{nodes:arr(A.nodes,'n'),edges:arr(A.edges,'e')},
+    arch:{nodes:arr(A.nodes,'n'),edges:arr(A.edges,'e')},flows:byOrder(arr(o.flows,'f')).map(normFlow),
     prefs:{ranks:P.ranks&&typeof P.ranks==='object'?P.ranks:{},theme:P.theme==='light'||P.theme==='dark'?P.theme:null},
     feed:Object.assign({},FEED_DEFAULTS,o.feed&&typeof o.feed==='object'?o.feed:{}),
     stamps:o.stamps&&typeof o.stamps==='object'?o.stamps:{},deleted:o.deleted&&typeof o.deleted==='object'?o.deleted:{}};
@@ -2119,6 +2254,7 @@ function normDoc(o){
 function applyDoc(d){
   cn.tasks=d.tasks;cn.events=d.events;cn.roles=d.roles.length?d.roles:null;
   cn.arch=d.arch.nodes.length||d.arch.edges.length?d.arch:null;
+  cn.flows=d.flows&&d.flows.length?d.flows:null;
   cn.semStart=d.semStart;cn.feed=d.feed;cn.stamps=d.stamps;cn.deleted=d.deleted;
   prefs.members=d.members;prefs.ranks=d.prefs.ranks;prefs.theme=d.prefs.theme;
   saveLocal();try{localStorage.setItem(KEY,JSON.stringify(prefs))}catch(e){}
@@ -2135,7 +2271,7 @@ function mergeDocs(L,R){
     return out};
   const nodes=list('nodes',L.arch.nodes,R.arch.nodes);const ids=new Set(nodes.map(n=>n.id));
   const out={version:1,tasks:list('tasks',L.tasks,R.tasks),events:list('events',L.events,R.events),roles:list('roles',L.roles,R.roles,true),
-    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>ids.has(e.from)&&ids.has(e.to))},stamps:{},deleted:del};
+    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>ids.has(e.from)&&ids.has(e.to))},flows:list('flows',L.flows||[],R.flows||[],true),stamps:{},deleted:del};
   for(const k of ['semStart','prefs','feed']){const src=(L.stamps[k]||'')>(R.stamps[k]||'')?L:R;out[k]=src[k];if(src.stamps[k])out.stamps[k]=src.stamps[k]}
   if(!out.feed.file)out.feed=Object.assign({},out.feed,{file:L.feed.file||R.feed.file||''});
   return out;
@@ -2268,7 +2404,7 @@ function syncBadge(){
 }
 function syncRerender(){
   if(modalEl||(document.activeElement&&document.activeElement.matches&&document.activeElement.matches('input,textarea,select'))||ae.drag){sync.pend=true;return}
-  sync.pend=false;if(['home','tasks','calendar','roles','architecture','members'].includes(route.view))refresh();else renderShell();
+  sync.pend=false;if(['home','tasks','calendar','roles','architecture','interactions','members'].includes(route.view))refresh();else renderShell();
 }
 setInterval(()=>{if(sync.pend)syncRerender()},1500);
 
@@ -2305,7 +2441,7 @@ function createRemote(empty){
 }
 function importDoc(raw){
   const d=normDoc(raw);const now=new Date().toISOString();const keep=new Set();
-  const lists={tasks:d.tasks,events:d.events,roles:d.roles,members:d.members,nodes:d.arch.nodes,edges:d.arch.edges};
+  const lists={tasks:d.tasks,events:d.events,roles:d.roles,members:d.members,nodes:d.arch.nodes,edges:d.arch.edges,flows:d.flows};
   for(const [c,list] of Object.entries(lists))list.forEach((x,i)=>{x.updatedAt=now;x.seq=(x.seq||0)+1;if(COLS[c].ordered)x.order=i;keep.add(c+':'+x.id)});
   const del={};for(const [c,C] of Object.entries(COLS))C.get().forEach(x=>{const k=c+':'+x.id;if(!keep.has(k))del[k]=now});
   const cur=feedCfg();d.feed=Object.assign({},d.feed,{file:cur.file||d.feed.file||''});
@@ -2489,8 +2625,8 @@ document.addEventListener('click',e=>{
   }
 });
 
-const VIEWS={tasks:viewTasks,calendar:viewCalendar,roles:viewRoles,architecture:viewArchitecture,settings:viewSettings};
-const TITLES={tasks:'Action items',calendar:'Calendar',roles:'Roles',architecture:'Architecture',settings:'Settings'};
+const VIEWS={tasks:viewTasks,calendar:viewCalendar,roles:viewRoles,architecture:viewArchitecture,interactions:viewInteractions,settings:viewSettings};
+const TITLES={tasks:'Action items',calendar:'Calendar',roles:'Roles',architecture:'Architecture',interactions:'Interaction flow',settings:'Settings'};
 /* ================= Member review ================= */
 const PORTAL_URL='https://portal.generatenu.com/applicant/applications';
 const SKILLS=[['personality','Teamwork &amp; Values','Teamwork &amp; Values'],['tech','Technical Foundation','Technical Foundation'],['enth','Motivation &amp; Fit','Motivation &amp; Fit'],['coach','Growth Mindset','Growth Mindset']];
@@ -2684,7 +2820,7 @@ function render(){
   }
   lastView=key;
   document.title=(route.view==='project'?route.p.name+' · '+TABS.find(t=>t[0]===route.tab)[1]:route.view==='members'?'Member review':(TITLES[route.view]||'Home'))+' · Generate TL workspace';
-  renderRisks();updateEstimator();renderMemList();renderTaskList();renderCalendar();initArch();observeReveal();
+  renderRisks();updateEstimator();renderMemList();renderTaskList();renderCalendar();initArch();initFlows();observeReveal();
   if(pendingAnchor){const id=pendingAnchor;pendingAnchor=null;requestAnimationFrame(()=>{const el=document.getElementById(id);if(el){
     const btn=el.querySelector('[aria-expanded="false"]');if(btn&&(id.startsWith('risk')||id.startsWith('role')))btn.click();
     el.classList.add('in');el.scrollIntoView({behavior:reduced?'auto':'smooth',block:'center'});el.classList.add('flash');setTimeout(()=>el.classList.remove('flash'),1700)}})}
@@ -2694,7 +2830,7 @@ function refresh(){
   renderShell();
   const y=window.scrollY;const focusSel=document.activeElement&&document.activeElement.id;
   if(route.view==='home')app.innerHTML=viewHomeTL();
-  else if(VIEWS[route.view]){app.innerHTML=VIEWS[route.view]();$('.view',app).style.animation='none';renderTaskList();renderCalendar();initArch()}
+  else if(VIEWS[route.view]){app.innerHTML=VIEWS[route.view]();$('.view',app).style.animation='none';renderTaskList();renderCalendar();initArch();initFlows()}
   else if(route.view==='members'){app.innerHTML=viewMembers();$('.view',app).style.animation='none';renderMemList()}
   else{app.innerHTML=viewProject(route.p,route.tab);$('.view',app).style.animation='none';$('#tabPanel').style.animation='none';renderRisks();updateEstimator();moveInd()}
   $$('.reveal',app).forEach(el=>el.classList.add('in'));
@@ -2777,6 +2913,7 @@ function paletteIndex(){
     {g:'Pages',t:'Action items',hint:`${openTasks().length} open`,icon:'i-check',run:()=>go('tasks')},
     {g:'Pages',t:'Calendar',hint:'Cloud Ninety',icon:'i-calendar',run:()=>go('calendar')},
     {g:'Pages',t:'Architecture',hint:'Flowchart',icon:'i-flow',run:()=>go('architecture')},
+    {g:'Pages',t:'Interaction flow',hint:'Events and responses',icon:'i-flow',run:()=>go('interactions')},
     {g:'Pages',t:'Roles',hint:'Team ownership',icon:'i-users',run:()=>go('roles')},
     {g:'Actions',t:'New action item',icon:'i-plus',run:()=>setTimeout(()=>taskModal(null),0)},
     {g:'Actions',t:'New calendar event',icon:'i-calendar',run:()=>setTimeout(()=>eventModal(null),0)},
@@ -2856,6 +2993,7 @@ document.addEventListener('click',e=>{
     case 'role-edit':roleModal((cn.roles||[]).find(x=>x.id===a.dataset.id));break;
     case 'role-del':{const L=cn.roles||[];const i=L.findIndex(x=>x.id===a.dataset.id);if(i<0)break;const [x]=L.splice(i,1);saveCN();refresh();toast(`Deleted ${x.title}`,'info',{label:'Undo',run:()=>{L.splice(i,0,x);saveCN();refresh()}});break}
     case 'role-template':cn.roles=suggestedRoles();saveCN();refresh();toast('Added the suggested Cloud Ninety roles. Assign people by editing each one.','success',{label:'Undo',run:()=>{cn.roles=null;saveCN();refresh()}});break;
+    case 'flow-add':case 'flow-template':case 'flow-del':case 'flow-move':case 'flow-case-add':case 'flow-case-del':case 'flow-src':flowAction(a);break;
     case 'arch-add':addNode(a.dataset.kind);break;
     case 'arch-del':delSel();break;
     case 'arch-dup':{const n=nodeById(ae.sel&&ae.sel.id);if(!n)break;pushHist();const c=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});archData().nodes.push(c);ae.sel={type:'node',id:c.id};saveCN();drawArch();drawInspector();break}
