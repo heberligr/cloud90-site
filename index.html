@@ -1724,7 +1724,7 @@ function importTasks(src){
 
 /* ---------- Calendar ---------- */
 /* The calendar runs down from the current week (weeks start Monday), CAL_WEEKS rows at a time. */
-const CAL_WEEKS=8,monOf=s=>addDays(s,-((parseYmd(s).getDay()+6)%7));
+const CAL_WEEKS=5,monOf=s=>addDays(s,-((parseYmd(s).getDay()+6)%7));
 let calWeek=null,calSel=todayY();
 function showDay(s){const base=calWeek||monOf(todayY()),end=addDays(base,CAL_WEEKS*7-1);if(s>=base&&s<=end){calWeek=base;return}const cur=monOf(todayY());calWeek=s>=cur&&s<=addDays(cur,CAL_WEEKS*7-1)?cur:monOf(s)}
 function viewCalendar(){
