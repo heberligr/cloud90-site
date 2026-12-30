@@ -719,8 +719,10 @@ select.tinput{height:38px}
 .rc-who{display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:13px;font-weight:500;color:var(--ink-2)}
 .rc-who.empty{color:var(--med);background:var(--med-soft);padding:2px 9px;border-radius:999px;font-weight:600;font-size:12px}
 .rc-who.empty .ic{width:13px;height:13px}
-.rc-sum{font-size:14px;color:var(--ink-2);margin-top:10px}
-.rc-duties{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--ink-2)}
+.rc-lbl{font-size:11.5px;font-weight:600;color:var(--muted);letter-spacing:.02em;text-transform:uppercase;margin-top:12px}
+.rc-lbl span{font-weight:600;color:var(--faint);margin-left:4px}
+.rc-sum{font-size:14px;color:var(--ink-2);margin-top:3px}
+.rc-duties{margin:4px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--ink-2)}
 .rc-duties li{position:relative;padding-left:14px;margin:4px 0}
 .rc-duties li::before{content:"";position:absolute;left:2px;top:9px;width:4px;height:4px;border-radius:50%;background:var(--faint)}
 .rc-foot{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:13px}
@@ -1046,7 +1048,7 @@ a.sync:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
       <a href="#calendar" data-nav="calendar"><svg class="ic ic-lg"><use href="#i-calendar"/></svg>Calendar</a>
       <a href="#tasks" data-nav="tasks"><svg class="ic ic-lg"><use href="#i-check"/></svg>Action items<span class="tag" id="taskCount" hidden></span></a>
       <a href="#architecture" data-nav="architecture"><svg class="ic ic-lg"><use href="#i-flow"/></svg>Architecture</a>
-      <a href="#roles" data-nav="roles"><svg class="ic ic-lg"><use href="#i-users"/></svg>Roles</a>
+      <a href="#roles" data-nav="roles"><svg class="ic ic-lg"><use href="#i-layers"/></svg>Subsystems</a>
     </nav>
     <div class="side-label">Recruiting</div>
     <nav class="nav" aria-label="Recruiting">
@@ -1121,6 +1123,7 @@ a.sync:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   <symbol id="i-flow" viewBox="0 0 24 24"><rect x="3" y="3.5" width="7" height="5" rx="1.2"/><rect x="14" y="3.5" width="7" height="5" rx="1.2"/><rect x="8.5" y="15.5" width="7" height="5" rx="1.2"/><path d="M6.5 8.5v3h11v-3M12 11.5v4"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
   <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3.5 3 8l9 4.5L21 8Z"/><path d="m3 12.5 9 4.5 9-4.5M3 16.5l9 4.5 9-4.5"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-ring" viewBox="0 0 40 40"><path d="M32.1 27 A14 14 0 1 1 17.6 6.2" stroke-width="6"/><circle cx="20" cy="20" r="15.5" stroke-width="8" stroke-dasharray="8 2 8 2 8 100" transform="rotate(-95 20 20)"/><circle cx="20" cy="20" r="7" fill="currentColor" stroke="none"/></symbol>
 </svg>
@@ -1867,35 +1870,35 @@ function suggestedRoles(){return CNP().team.roles.map(r=>({id:uid('r'),title:r.t
 function viewRoles(){
   const R=cn.roles||[];const filled=R.filter(r=>r.assignee).length;
   return `<div class="view">
-  <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">Roles</h1><p class="sub">Who owns what on Cloud Ninety. ${R.length?`${filled} of ${R.length} roles filled.`:''}</p></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">${R.length?'':`<button class="btn btn-secondary" type="button" data-action="role-template">${ic('i-doc')}Start from suggested roles</button>`}<button class="btn btn-primary" type="button" data-action="role-new">${ic('i-plus')}Add role</button></div></header>
+  <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">Subsystems</h1><p class="sub">What each part of Cloud Ninety must accomplish, its requirements, and who owns it. ${R.length?`${filled} of ${R.length} subsystems have an owner.`:''}</p></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-primary" type="button" data-action="role-new">${ic('i-plus')}Add subsystem</button></div></header>
   ${R.length?`<div class="rgrid">${R.map(r=>{const open=cn.tasks.filter(t=>t.status!=='done'&&t.owner&&(t.owner===r.assignee||t.owner===r.title)).length;return `<article class="rcard" style="--rc:${esc(r.color||'#2B7FFF')}">
-      <div class="rc-top"><div><h3>${esc(r.title)}</h3>${r.assignee?`<span class="rc-who"><span class="mini-av">${esc(initials(r.assignee))}</span>${esc(r.assignee)}</span>`:`<span class="rc-who empty">${ic('i-alert')}Unassigned</span>`}</div>
+      <div class="rc-top"><div><h3>${esc(r.title)}</h3>${r.assignee?`<span class="rc-who"><span class="mini-av">${esc(initials(r.assignee))}</span>${esc(r.assignee)}</span>`:`<span class="rc-who empty">${ic('i-alert')}No owner</span>`}</div>
         <div class="mact"><button class="icon-btn" type="button" data-action="role-edit" data-id="${r.id}" aria-label="Edit ${esc(r.title)}" data-tip="Edit">${ic('i-edit')}</button><button class="icon-btn" type="button" data-action="role-del" data-id="${r.id}" aria-label="Delete ${esc(r.title)}" data-tip="Delete">${ic('i-trash')}</button></div></div>
-      ${r.summary?`<p class="rc-sum">${esc(r.summary)}</p>`:''}
-      ${r.duties&&r.duties.length?`<ul class="rc-duties">${r.duties.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
+      ${r.summary?`<p class="rc-lbl">Goal</p><p class="rc-sum">${esc(r.summary)}</p>`:''}
+      ${r.duties&&r.duties.length?`<p class="rc-lbl">Requirements <span>${r.duties.length}</span></p><ul class="rc-duties">${r.duties.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>`:''}
       <div class="rc-foot"><a href="#tasks">${open} open action item${open===1?'':'s'}</a></div></article>`}).join('')}</div>`
-    :`<div class="empty-state"><span class="e-ico">${ic('i-users','ic-lg')}</span><h3>No roles yet</h3><p>Start from the roles we planned for Cloud Ninety and edit them, or build your own.</p><button class="btn btn-primary" type="button" data-action="role-template">${ic('i-doc')}Start from suggested roles</button></div>`}
+    :`<div class="empty-state"><span class="e-ico">${ic('i-layers','ic-lg')}</span><h3>No subsystems yet</h3><p>Add each part of Cloud Ninety with what it must accomplish and its requirements.</p><button class="btn btn-primary" type="button" data-action="role-new">${ic('i-plus')}Add subsystem</button></div>`}
   </div>`;
 }
 function roleModal(r){
   const v=r||{title:'',assignee:'',summary:'',duties:[],color:'#2B7FFF'};const COLS=['#2B7FFF','#C77700','#2F8F6B','#7A4FC4','#E8618C','#5F6776'];
   openModal(`<div class="modal form-modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><form id="fForm" novalidate>
-    <div class="modal-head"><h2 id="mTitle">${r?'Edit role':'Add role'}</h2><button type="button" class="icon-btn" data-m="x" aria-label="Close">${ic('i-x')}</button></div>
+    <div class="modal-head"><h2 id="mTitle">${r?'Edit subsystem':'Add subsystem'}</h2><button type="button" class="icon-btn" data-m="x" aria-label="Close">${ic('i-x')}</button></div>
     <div class="modal-body">
-      <label class="flabel" for="fTitle">Role</label><input class="tinput" id="fTitle" placeholder="Pod engineer"><p class="ferr" id="fErr" aria-live="polite"></p>
-      <label class="flabel" for="fWho">Assigned to</label><input class="tinput" id="fWho" list="peopleDL" placeholder="Leave empty if unassigned">
-      <label class="flabel" for="fSum">Summary</label><input class="tinput" id="fSum" placeholder="One line on what this person is responsible for">
-      <label class="flabel" for="fDuties">Responsibilities <span>(one per line)</span></label><textarea class="tinput" id="fDuties" rows="6"></textarea>
+      <label class="flabel" for="fTitle">Subsystem name</label><input class="tinput" id="fTitle" placeholder="Pod"><p class="ferr" id="fErr" aria-live="polite"></p>
+      <label class="flabel" for="fSum">Goal <span>(what it will accomplish)</span></label><input class="tinput" id="fSum" placeholder="Store cooling and deliver it to the neck for 40+ minutes">
+      <label class="flabel" for="fDuties">Requirements <span>(one per line)</span></label><textarea class="tinput" id="fDuties" rows="6" placeholder="Cools for at least 40 minutes&#10;Skin face stays above the dew point&#10;Weighs under 50 g"></textarea>
+      <label class="flabel" for="fWho">Owner <span>(optional)</span></label><input class="tinput" id="fWho" list="peopleDL" placeholder="Who is responsible for it">
       <span class="flabel">Color</span><div class="swatches" role="radiogroup" aria-label="Color">${COLS.map(c=>`<label><input type="radio" name="fCol" value="${c}" ${v.color===c?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>${peopleList()}
     </div>
-    <div class="modal-foot"><button type="button" class="btn btn-secondary" data-m="cancel">Cancel</button><button type="submit" class="btn btn-primary">${r?'Save':'Add role'}</button></div></form></div>`,{onOpen:el=>{
+    <div class="modal-foot"><button type="button" class="btn btn-secondary" data-m="cancel">Cancel</button><button type="submit" class="btn btn-primary">${r?'Save':'Add subsystem'}</button></div></form></div>`,{onOpen:el=>{
     $('#fTitle',el).value=v.title;$('#fWho',el).value=v.assignee||'';$('#fSum',el).value=v.summary||'';$('#fDuties',el).value=(v.duties||[]).join('\n');
     if(!el.querySelector('input[name=fCol]:checked'))el.querySelector('input[name=fCol]').checked=true;
     el.querySelector('[data-m=x]').onclick=closeModal;el.querySelector('[data-m=cancel]').onclick=closeModal;
-    $('#fForm',el).addEventListener('submit',e=>{e.preventDefault();const title=$('#fTitle',el).value.trim();if(!title){$('#fErr',el).textContent='Name the role.';$('#fTitle',el).focus();return}
+    $('#fForm',el).addEventListener('submit',e=>{e.preventDefault();const title=$('#fTitle',el).value.trim();if(!title){$('#fErr',el).textContent='Name the subsystem.';$('#fTitle',el).focus();return}
       const data={title,assignee:$('#fWho',el).value.trim(),summary:$('#fSum',el).value.trim(),duties:$('#fDuties',el).value.split('\n').map(x=>x.trim()).filter(Boolean),color:el.querySelector('input[name=fCol]:checked').value};
-      cn.roles=cn.roles||[];if(r){Object.assign(r,data);toast('Role saved','success')}else{cn.roles.push(Object.assign({id:uid('r')},data));toast(`Added ${title}`,'success')}saveCN();closeModal();refresh()});
+      cn.roles=cn.roles||[];if(r){Object.assign(r,data);toast('Subsystem saved','success')}else{cn.roles.push(Object.assign({id:uid('r')},data));toast(`Added ${title}`,'success')}saveCN();closeModal();refresh()});
     $('#fTitle',el).focus();
   }});
 }
@@ -2107,7 +2110,7 @@ function viewHomeTL(){
   <section class="stats" aria-label="Summary">
     <a class="stat ${late?'warn':'acc'}" href="#tasks"><span class="stat-top">Open action items<span class="stat-ico">${ic('i-check')}</span></span><span class="stat-n">${o.length}</span><span class="stat-hint">${late?`${late} overdue`:o.length?'None overdue':'Nothing open'}</span></a>
     <a class="stat" href="#calendar"><span class="stat-top">Next event<span class="stat-ico">${ic('i-calendar')}</span></span><span class="stat-n" style="font-size:18px;line-height:1.25">${up[0]?esc(up[0].title):'–'}</span><span class="stat-hint">${up[0]?esc(fmtDay(up[0].date))+(up[0].start?' · '+esc(fmtTime(up[0].start)):''):'Nothing scheduled'}</span></a>
-    <a class="stat" href="#roles"><span class="stat-top">Roles filled<span class="stat-ico">${ic('i-users')}</span></span><span class="stat-n">${filled}<small> / ${R.length||'–'}</small></span><span class="stat-hint">${R.length?(R.length-filled?`${R.length-filled} still open`:'Team fully staffed'):'Roles not set up yet'}</span></a>
+    <a class="stat" href="#roles"><span class="stat-top">Subsystems<span class="stat-ico">${ic('i-layers')}</span></span><span class="stat-n">${R.length||'–'}</span><span class="stat-hint">${R.length?`${R.reduce((n,r)=>n+(r.duties||[]).length,0)} requirements · ${R.length-filled?`${R.length-filled} without an owner`:'all owned'}`:'Not set up yet'}</span></a>
     <a class="stat" href="#cloud-ninety-plan"><span class="stat-top">Client questions<span class="stat-ico">${ic('i-flag')}</span></span><span class="stat-n">${total-done}<small> open</small></span><span class="stat-hint">${done} of ${total} resolved</span></a>
   </section>
   <div class="home-grid">
@@ -2573,7 +2576,7 @@ document.addEventListener('click',e=>{
 });
 
 const VIEWS={tasks:viewTasks,calendar:viewCalendar,roles:viewRoles,architecture:viewArchitecture,interactions:viewArchitecture,settings:viewSettings};
-const TITLES={tasks:'Action items',calendar:'Calendar',roles:'Roles',architecture:'Architecture',interactions:'Interaction flow',settings:'Settings'};
+const TITLES={tasks:'Action items',calendar:'Calendar',roles:'Subsystems',architecture:'Architecture',interactions:'Interaction flow',settings:'Settings'};
 /* ================= Member review ================= */
 const PORTAL_URL='https://portal.generatenu.com/applicant/applications';
 const SKILLS=[['personality','Teamwork &amp; Values','Teamwork &amp; Values'],['tech','Technical Foundation','Technical Foundation'],['enth','Motivation &amp; Fit','Motivation &amp; Fit'],['coach','Growth Mindset','Growth Mindset']];
@@ -2844,7 +2847,7 @@ function shortcutsModal(){
       <span>Action items</span><span><kbd>G</kbd><kbd>T</kbd></span>
       <span>Calendar</span><span><kbd>G</kbd><kbd>E</kbd></span>
       <span>Architecture</span><span><kbd>G</kbd><kbd>A</kbd></span>
-      <span>Roles</span><span><kbd>G</kbd><kbd>R</kbd></span>
+      <span>Subsystems</span><span><kbd>G</kbd><kbd>R</kbd></span>
       <span>Settings</span><span><kbd>G</kbd><kbd>S</kbd></span>
       <span>Next or previous reference tab</span><span><kbd>]</kbd><kbd>[</kbd></span>
       <span>Toggle Studio / Night shift</span><span><kbd>T</kbd></span>
@@ -2861,7 +2864,7 @@ function paletteIndex(){
     {g:'Pages',t:'Calendar',hint:'Cloud Ninety',icon:'i-calendar',run:()=>go('calendar')},
     {g:'Pages',t:'Architecture',hint:'Flowchart',icon:'i-flow',run:()=>go('architecture')},
     {g:'Pages',t:'Interaction flow',hint:'Flowchart of events',icon:'i-flow',run:()=>go('interactions')},
-    {g:'Pages',t:'Roles',hint:'Team ownership',icon:'i-users',run:()=>go('roles')},
+    {g:'Pages',t:'Subsystems',hint:'Goals and requirements',icon:'i-layers',run:()=>go('roles')},
     {g:'Actions',t:'New action item',icon:'i-plus',run:()=>setTimeout(()=>taskModal(null),0)},
     {g:'Actions',t:'New calendar event',icon:'i-calendar',run:()=>setTimeout(()=>eventModal(null),0)},
     {g:'Actions',t:'Calendar on your phone',hint:'Live feed or .ics file',icon:'i-calendar',run:()=>setTimeout(exportModal,0)},
