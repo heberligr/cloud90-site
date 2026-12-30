@@ -1100,6 +1100,7 @@ a.sync:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   <symbol id="i-ring" viewBox="0 0 40 40"><path d="M32.1 27 A14 14 0 1 1 17.6 6.2" stroke-width="6"/><circle cx="20" cy="20" r="15.5" stroke-width="8" stroke-dasharray="8 2 8 2 8 100" transform="rotate(-95 20 20)"/><circle cx="20" cy="20" r="7" fill="currentColor" stroke="none"/></symbol>
 </svg>
 
+<script src="feed.js"></script>
 <script>
 /* ================= Data ================= */
 const ALL_PROJECTS = [
@@ -1730,46 +1731,61 @@ function viewCalendar(){
   <div class="cal-wrap">
     <section class="panel cal">
       <div class="cal-head"><h2>${esc(label)}</h2><div class="cal-nav"><button class="btn btn-ghost" type="button" data-action="cal-today">Today</button><button class="icon-btn" type="button" data-action="cal-step" data-d="-1" aria-label="Previous month">${ic('i-chev-r','flip')}</button><button class="icon-btn" type="button" data-action="cal-step" data-d="1" aria-label="Next month">${ic('i-chev-r')}</button></div></div>
-      <div class="cal-dow">${[0,1,2,3,4,5,6].map(i=>`<span>${new Date(2024,0,7+i).toLocaleDateString(undefined,{weekday:'short'})}</span>`).join('')}</div>
+      <div class="cal-dow">${[0,1,2,3,4,5,6].map(i=>`<span>${new Date(2024,0,8+i).toLocaleDateString(undefined,{weekday:'short'})}</span>`).join('')}</div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-legend">${EVT.map(e=>`<span><i style="background:${e[2]}"></i>${e[1]}</span>`).join('')}<span><b class="lg-task"></b>Action item due</span></div>
     </section>
     <aside class="panel agenda" id="agenda"></aside>
   </div></div>`;
 }
-function eventsOn(day){return cn.events.filter(e=>e.date===day&&!(e.type==='deadline'&&cn.tasks.some(t=>t.due===day&&t.title===e.title))).sort((a,b)=>(a.start||'').localeCompare(b.start||''))}
+/* Repeats (feed.js): weeks start Monday; dates are filled in one week ahead. */
+const repToday=()=>CNFeed.bostonToday(),winEnd=()=>CNFeed.winEnd(repToday()),repDays=CNFeed.repDays;
+const occursOn=(e,day)=>CNFeed.occursOn(e,day,repToday()),nextOcc=(e,from)=>CNFeed.nextOcc(e,from,repToday());
+const DOW=[1,2,3,4,5,6,0],dowName=(i,f)=>new Date(2024,0,7+i).toLocaleDateString(undefined,{weekday:f||'short'});
+function upcomingOcc(from){return cn.events.map(e=>{const d=nextOcc(e,from);return d?Object.assign({},e,{date:d}):null}).filter(Boolean)}
+const repLabel=e=>!e.repeat?'':e.stopped?'Repeat ended':e.repeat==='daily'?'Repeats daily':'Repeats weekly · '+DOW.filter(i=>repDays(e).includes(i)).map(i=>dowName(i)).join(', ');
+function eventsOn(day){return cn.events.filter(e=>occursOn(e,day)&&!(e.type==='deadline'&&cn.tasks.some(t=>t.due===day&&t.title===e.title))).sort((a,b)=>(a.start||'').localeCompare(b.start||''))}
 function renderCalendar(){
-  const g=$('#calGrid');if(!g)return;const first=new Date(calMonth);const start=new Date(first);start.setDate(1-first.getDay());const td=todayY();let h='';
+  const g=$('#calGrid');if(!g)return;const first=new Date(calMonth);const start=new Date(first);start.setDate(1-(first.getDay()+6)%7);const td=todayY();let h='';
   for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);const ev=eventsOn(k);const out=d.getMonth()!==calMonth.getMonth();
     const dt=cn.tasks.filter(t=>t.due===k).sort((x,y)=>(x.status==='done')-(y.status==='done'));const items=[...ev.map(e=>['e',e]),...dt.map(t=>['t',t])];
     h+=`<div class="cday ${out?'out':''} ${k===td?'today':''} ${k===calSel?'sel':''}" data-day="${k}" role="button" tabindex="${k===calSel?0:-1}" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}, ${ev.length} events, ${dt.length} action items due">
       <span class="dnum">${d.getDate()}</span>
-      ${items.slice(0,3).map(([kind,x])=>kind==='e'?`<button type="button" class="cev" data-action="evt-edit" data-id="${x.id}" style="--c:${evtType(x.type)[2]}"><i></i>${x.start?`<em>${esc(fmtTime(x.start))}</em>`:''}${esc(x.title)}</button>`
+      ${items.slice(0,3).map(([kind,x])=>kind==='e'?`<button type="button" class="cev" data-action="evt-edit" data-id="${x.id}" data-day="${k}" title="${x.repeat?esc(repLabel(x)):''}" style="--c:${evtType(x.type)[2]}"><i></i>${x.start?`<em>${esc(fmtTime(x.start))}</em>`:''}${esc(x.title)}</button>`
         :`<button type="button" class="ctask ${x.status==='done'?'done':''} ${x.status!=='done'&&k<td?'late':''}" data-action="task-edit" data-id="${x.id}" data-task="${x.id}" title="Action item${x.owner?' · '+esc(x.owner):''}"><span class="ck">${x.status==='done'?ic('i-check'):''}</span>${esc(x.title)}</button>`).join('')}${items.length>3?`<span class="cmore">+${items.length-3} more</span>`:''}</div>`}
   g.innerHTML=h;renderAgenda();
 }
 function renderAgenda(){
   const a=$('#agenda');if(!a)return;const ev=eventsOn(calSel);const due=cn.tasks.filter(t=>t.due===calSel&&t.status!=='done');
-  const up=cn.events.filter(e=>e.date>calSel&&!(e.type==='deadline'&&cn.tasks.some(t=>t.due===e.date&&t.title===e.title))).sort((x,y)=>(x.date+(x.start||'')).localeCompare(y.date+(y.start||''))).slice(0,5);
+  const up=upcomingOcc(addDays(calSel,1)).filter(e=>!(e.type==='deadline'&&cn.tasks.some(t=>t.due===e.date&&t.title===e.title))).sort((x,y)=>(x.date+(x.start||'')).localeCompare(y.date+(y.start||''))).slice(0,5);
   a.innerHTML=`<div class="panel-head"><h2>${esc(fmtDay(calSel))}</h2><button class="btn btn-ghost" type="button" data-action="evt-new" data-date="${calSel}">${ic('i-plus')}Add</button></div>
-    <div class="ag-body">${ev.length?ev.map(e=>evtCard(e)).join(''):'<p class="empty">No events this day. Double‑click a day to add one.</p>'}
+    <div class="ag-body">${ev.length?ev.map(e=>evtCard(Object.assign({},e,{date:calSel}))).join(''):'<p class="empty">No events this day. Double‑click a day to add one.</p>'}
     ${due.length?`<h3 class="ag-h">Action items due</h3>${due.map(t=>`<button class="ag-task" type="button" data-action="task-edit" data-id="${t.id}" data-task="${t.id}"><span class="ck"></span><span><b>${esc(t.title)}</b><small>${t.owner?esc(t.owner)+' · ':''}${PRI.find(p=>p[0]===t.priority)[1]} priority</small></span></button>`).join('')}`:''}
     ${up.length?`<h3 class="ag-h">Coming up</h3>${up.map(e=>evtCard(e,true)).join('')}`:''}</div>`;
 }
-function evtCard(e,showDate){const t=evtType(e.type);return `<button class="evt-card" type="button" data-action="evt-edit" data-id="${e.id}" style="--c:${t[2]}"><span class="evt-bar"></span><span><b>${esc(e.title)}</b><small>${showDate?esc(fmtDay(e.date))+' · ':''}${e.start?esc(fmtTime(e.start))+(e.end?'–'+esc(fmtTime(e.end)):''):'All day'} · ${t[1]}${e.location?' · '+esc(e.location):''}</small></span></button>`}
-function eventModal(e,date){
-  const v=e||{title:'',date:date||calSel||todayY(),start:'',end:'',type:'meeting',location:'',notes:''};
+function evtCard(e,showDate){const t=evtType(e.type);return `<button class="evt-card" type="button" data-action="evt-edit" data-id="${e.id}" data-day="${e.date}" style="--c:${t[2]}"><span class="evt-bar"></span><span><b>${esc(e.title)}</b><small>${showDate?esc(fmtDay(e.date))+' · ':''}${e.start?esc(fmtTime(e.start))+(e.end?'–'+esc(fmtTime(e.end)):''):'All day'} · ${t[1]}${e.location?' · '+esc(e.location):''}${e.repeat?' · '+esc(repLabel(e)):''}</small></span></button>`}
+function eventModal(e,date,day){
+  const v=e||{title:'',date:date||calSel||todayY(),start:'',end:'',type:'meeting',location:'',notes:'',repeat:'',until:''};const series=!!(e&&e.repeat&&!e.stopped);
   openModal(`<div class="modal form-modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><form id="fForm" novalidate>
     <div class="modal-head"><h2 id="mTitle">${e?'Edit event':'New event'}</h2><button type="button" class="icon-btn" data-m="x" aria-label="Close">${ic('i-x')}</button></div>
     <div class="modal-body">
       <label class="flabel" for="fTitle">Title</label><input class="tinput" id="fTitle" placeholder="Team sync, client check‑in, build night…"><p class="ferr" id="fErr" aria-live="polite"></p>
       <div class="frow three"><div><label class="flabel" for="fDate">Date</label><input class="tinput" id="fDate" type="date"></div><div><label class="flabel" for="fStart">Start</label><input class="tinput" id="fStart" type="time"></div><div><label class="flabel" for="fEnd">End</label><input class="tinput" id="fEnd" type="time"></div></div>
+      <label class="check-row" style="margin:4px 0 12px"><input type="checkbox" id="fRepOn"><span class="cbox">${ic('i-check')}</span><span><b>Repeat</b><small id="fRepHint"></small></span></label>
+      <div id="fRepBox"><div class="frow"><div><label class="flabel" for="fRep">How often</label><select class="tinput" id="fRep"><option value="weekly">Every week</option><option value="daily">Every day</option></select></div><div><label class="flabel" for="fUntil">Ends <span>(optional)</span></label><input class="tinput" id="fUntil" type="date"></div></div>
+      <div id="fDaysW" style="margin-bottom:16px"><span class="flabel">On</span><div class="type-pick" role="group" aria-label="Repeat on">${DOW.map(i=>`<label><input type="checkbox" name="fDay" value="${i}"><span>${dowName(i)}</span></label>`).join('')}</div></div></div>
       <span class="flabel">Type</span><div class="type-pick" role="radiogroup" aria-label="Type">${EVT.map(t=>`<label><input type="radio" name="fType" value="${t[0]}" ${v.type===t[0]?'checked':''}><span><i style="background:${t[2]}"></i>${t[1]}</span></label>`).join('')}</div><p class="fhint" id="fDurHint" aria-live="polite"></p>
       <label class="flabel" for="fLoc">Location <span>(optional)</span></label><input class="tinput" id="fLoc" placeholder="Room, Zoom link, shop">
       <label class="flabel" for="fNotes">Notes <span>(optional)</span></label><textarea class="tinput" id="fNotes" rows="3" placeholder="Agenda, prep, who’s coming"></textarea>
     </div>
-    <div class="modal-foot">${e?`<button type="button" class="btn btn-ghost danger-txt" data-m="del" style="margin-right:auto">${ic('i-trash')}Delete</button>`:''}<button type="button" class="btn btn-secondary" data-m="cancel">Cancel</button><button type="submit" class="btn btn-primary">${e?'Save':'Add event'}</button></div></form></div>`,{onOpen:el=>{
+    <div class="modal-foot">${e?`<button type="button" class="btn btn-ghost danger-txt" data-m="del" ${series&&day?'':'style="margin-right:auto"'}>${ic('i-trash')}${e.repeat?'Delete series':'Delete'}</button>`:''}${series&&day?`<button type="button" class="btn btn-ghost danger-txt" data-m="del1" style="margin-right:auto">Skip ${esc(fmtDay(day))}</button>`:''}<button type="button" class="btn btn-secondary" data-m="cancel">Cancel</button><button type="submit" class="btn btn-primary">${e?'Save':'Add event'}</button></div></form></div>`,{onOpen:el=>{
     $('#fTitle',el).value=v.title;$('#fDate',el).value=v.date;$('#fStart',el).value=v.start||'';$('#fEnd',el).value=v.end||'';$('#fLoc',el).value=v.location||'';$('#fNotes',el).value=v.notes||'';
+    $('#fRepOn',el).checked=!!(v.repeat&&!v.stopped);$('#fRep',el).value=v.repeat||'weekly';$('#fUntil',el).value=(v.stopped?v.userUntil:v.until)||'';
+    const dayBoxes=[...el.querySelectorAll('input[name=fDay]')];const seedDays=ds=>dayBoxes.forEach(b=>b.checked=ds.includes(+b.value));seedDays(v.repeat?repDays(v):[parseYmd(v.date).getDay()]);
+    const repUI=()=>{const on=$('#fRepOn',el).checked,r=$('#fRep',el).value;$('#fRepBox',el).hidden=!on;$('#fDaysW',el).hidden=r!=='weekly';
+      $('#fRepHint',el).textContent=on?'Dates are added one week ahead, every Monday. Uncheck any time to stop: dates already added stay.':v.stopped?'Repeat ended. The dates it added stay on the calendar.':v.repeat?`Save to end the repeat. Dates already added, through ${fmtDay(v.until&&v.until<winEnd()?v.until:winEnd())}, stay.`:'Off: this happens once.'};
+    repUI();$('#fRepOn',el).onchange=repUI;$('#fRep',el).onchange=repUI;$('#fDate',el).addEventListener('change',()=>{if(!(v.repeat&&v.days&&v.days.length)&&$('#fDate',el).value)seedDays([parseYmd($('#fDate',el).value).getDay()])});
+    const d1=el.querySelector('[data-m=del1]');if(d1)d1.onclick=()=>{closeModal();const prev=(e.skip||[]).slice();e.skip=[...prev,day];saveCN();refresh();toast(`Skipped “${e.title}” on ${fmtDay(day)}`,'info',{label:'Undo',run:()=>{e.skip=prev;saveCN();refresh()}})};
     el.querySelector('[data-m=x]').onclick=closeModal;el.querySelector('[data-m=cancel]').onclick=closeModal;
     const durOf=()=>evtType((el.querySelector('input[name=fType]:checked')||{}).value)[3];
     const hint=()=>{const m=durOf(),st=$('#fStart',el).value,en=$('#fEnd',el).value;$('#fDurHint',el).textContent=!m?'':!st?`${m}‑minute slot: pick a start time and the end time fills in.`:en===addMin(st,m)?`${m}‑minute slot: ends at ${fmtTime(en)}. You can still change the end time.`:`Custom end time. A ${m}‑minute slot would end at ${fmtTime(addMin(st,m))}.`};
@@ -1780,9 +1796,18 @@ function eventModal(e,date){
     $('#fForm',el).addEventListener('submit',ev=>{ev.preventDefault();const title=$('#fTitle',el).value.trim(),date=$('#fDate',el).value;
       if(!title||!date){$('#fErr',el).textContent=!title?'Give the event a title.':'Pick a date.';(!title?$('#fTitle',el):$('#fDate',el)).focus();return}
       const st=$('#fStart',el).value,en=$('#fEnd',el).value;if(st&&en&&en<st){$('#fErr',el).textContent='End time is before the start time.';$('#fEnd',el).focus();return}
-      const data={title,date,start:st,end:en,type:el.querySelector('input[name=fType]:checked').value,location:$('#fLoc',el).value.trim(),notes:$('#fNotes',el).value.trim()};
-      if(e){Object.assign(e,data);toast('Event saved','success')}else{cn.events.push(Object.assign({id:uid('e')},data));toast(`Added “${title}” on ${fmtDay(date)}`,'success')}
-      calSel=date;const d0=parseYmd(date);calMonth=new Date(d0.getFullYear(),d0.getMonth(),1);saveCN();closeModal();refresh()});
+      const on=$('#fRepOn',el).checked,rf=$('#fRep',el).value,un=on?$('#fUntil',el).value:'',days=dayBoxes.filter(b=>b.checked).map(b=>+b.value);
+      if(on&&rf==='weekly'&&!days.length){$('#fErr',el).textContent='Pick at least one day to repeat on.';dayBoxes[0].focus();return}
+      if(un&&un<date){$('#fErr',el).textContent='The end date is before the start date.';$('#fUntil',el).focus();return}
+      let rq,ended=false;
+      if(on)rq={repeat:rf,days:rf==='weekly'?days:[],until:un,stopped:false,userUntil:''};
+      else if(e&&e.repeat&&!e.stopped){const w=winEnd(),cut=e.until&&e.until<w?e.until:w;ended=true;
+        rq=cut>=date?{until:cut,stopped:true,userUntil:e.until||''}:{repeat:'',days:[],until:'',stopped:false,skip:[]}}
+      else if(e&&e.stopped)rq={};
+      else rq={repeat:'',days:[],until:'',stopped:false,skip:[]};
+      const data=Object.assign({title,date,start:st,end:en,type:el.querySelector('input[name=fType]:checked').value,location:$('#fLoc',el).value.trim(),notes:$('#fNotes',el).value.trim()},rq);
+      if(e){Object.assign(e,data);toast(ended?'Repeat ended. Dates already on the calendar stay.':'Event saved','success')}else{cn.events.push(Object.assign({id:uid('e')},data));toast(on?`Added “${title}”, ${repLabel(data).toLowerCase()}, from ${fmtDay(date)}`:`Added “${title}” on ${fmtDay(date)}`,'success')}
+      if(!(e&&day&&(on||ended)))calSel=date;const d0=parseYmd(date);calMonth=new Date(d0.getFullYear(),d0.getMonth(),1);saveCN();closeModal();refresh()});
     $('#fTitle',el).focus();
   }});
 }
@@ -1987,7 +2012,7 @@ function viewHomeTL(){
   const now=new Date();const hr=now.getHours();const greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const date=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});const p=CNP();
   const o=openTasks().sort(taskSort);const late=o.filter(t=>taskBucket(t)==='overdue').length;const td=todayY();
-  const up=cn.events.filter(e=>e.date>=td).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
+  const up=upcomingOcc(td).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
   const R=cn.roles||[];const filled=R.filter(r=>r.assignee).length;const A=cn.arch||{nodes:[]};const {done,total}=qProgress(p);
   return `<div class="view">
   <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">${greet}, Ryan</h1><p class="sub">${esc(date)} · Technical lead, Cloud Ninety</p></div>
@@ -2287,41 +2312,8 @@ const pagesBase=()=>{const o=gh.owner.toLowerCase();return gh.siteRepo.toLowerCa
 const feedURL=()=>{const f=feedCfg().file;return f&&gh.owner&&gh.siteRepo?pagesBase()+f:''};
 
 /* ---- Calendar feed (.ics) ---- */
-const icsEsc=s=>String(s||'').replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\r?\n/g,'\\n');
-const redact=s=>String(s||'').replace(/[^\s@<>(),;:]+@[^\s@<>(),;:]+\.[a-z]{2,}/gi,'[email removed]');
-const icsText=s=>icsEsc(redact(s));
-const icsFold=l=>{const en=new TextEncoder();if(en.encode(l).length<=75)return l;const out=[];let cur='',n=0;
-  for(const ch of l){const b=en.encode(ch).length;if(n+b>75){out.push(cur);cur=' ';n=1}cur+=ch;n+=b}out.push(cur);return out.join('\r\n')};
-const icsDate=s=>s.replace(/-/g,'');
-const icsDT=(d,t)=>icsDate(d)+'T'+t.replace(':','')+'00';
-const icsStamp=iso=>{const d=new Date(iso||0);return (isNaN(d)?new Date(0):d).toISOString().replace(/[-:]/g,'').replace(/\.\d+Z$/,'Z')};
-const VTIMEZONE=['BEGIN:VTIMEZONE','TZID:America/New_York','X-LIC-LOCATION:America/New_York',
-  'BEGIN:DAYLIGHT','TZOFFSETFROM:-0500','TZOFFSETTO:-0400','TZNAME:EDT','DTSTART:19700308T020000','RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU','END:DAYLIGHT',
-  'BEGIN:STANDARD','TZOFFSETFROM:-0400','TZOFFSETTO:-0500','TZNAME:EST','DTSTART:19701101T020000','RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU','END:STANDARD','END:VTIMEZONE'];
-const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s);
-const validTime=s=>typeof s==='string'&&/^\d{2}:\d{2}$/.test(s);
-/* Privacy: titles, dates, times, location and a short type/owner line only. Never notes, member data or contact details. */
-function buildICS(opt){
-  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Generate TL workspace//Cloud Ninety//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',
-    'X-WR-CALNAME:Cloud Ninety',`X-WR-TIMEZONE:${TZ}`,'REFRESH-INTERVAL;VALUE=DURATION:PT1H','X-PUBLISHED-TTL:PT1H',...VTIMEZONE];
-  const alarm=(trig,txt)=>trig?['BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsText(txt)}`,`TRIGGER:${trig}`,'END:VALARM']:[];
-  const byId=(a,b)=>a.id<b.id?-1:a.id>b.id?1:0;
-  const head=x=>[`UID:${x.id}@generate-tl`,`DTSTAMP:${icsStamp(x.updatedAt)}`,`LAST-MODIFIED:${icsStamp(x.updatedAt)}`,`SEQUENCE:${Math.max(0,(x.seq||1)-1)}`];
-  if(opt.events)cn.events.filter(e=>validDate(e.date)).sort(byId).forEach(e=>{
-    L.push('BEGIN:VEVENT',...head(e),`SUMMARY:${icsText(e.title||'Untitled event')}`);
-    if(validTime(e.start)){
-      let end=validTime(e.end)?e.end:(()=>{const [h,m]=e.start.split(':').map(Number);return pad(Math.min(23,h+1))+':'+pad(h>=23?59:m)})();
-      L.push(`DTSTART;TZID=${TZ}:${icsDT(e.date,e.start)}`);
-      if(end>e.start)L.push(`DTEND;TZID=${TZ}:${icsDT(e.date,end)}`);else L.push('DURATION:PT1H');
-    }else L.push(`DTSTART;VALUE=DATE:${icsDate(e.date)}`,`DTEND;VALUE=DATE:${icsDate(addDays(e.date,1))}`);
-    L.push(`DESCRIPTION:${icsText(evtType(e.type)[1])}`);if(e.location)L.push(`LOCATION:${icsText(e.location)}`);
-    L.push(...alarm(validTime(e.start)?opt.timed:opt.allday,e.title||'Cloud Ninety event'),'END:VEVENT')});
-  if(opt.tasks)cn.tasks.filter(t=>validDate(t.due)&&t.status!=='done').sort(byId).forEach(t=>{
-    L.push('BEGIN:VEVENT',...head(t),`SUMMARY:${icsText('Due: '+(t.title||'Action item'))}`,`DTSTART;VALUE=DATE:${icsDate(t.due)}`,`DTEND;VALUE=DATE:${icsDate(addDays(t.due,1))}`,'TRANSP:TRANSPARENT');
-    const pr=(PRI.find(p=>p[0]===t.priority)||PRI[1])[1];
-    L.push(`DESCRIPTION:${icsText([t.owner?'Owner: '+t.owner:'',pr+' priority'].filter(Boolean).join('\n'))}`,...alarm(opt.allday,'Due: '+(t.title||'Action item')),'END:VEVENT')});
-  L.push('END:VCALENDAR');return L.map(icsFold).join('\r\n')+'\r\n';
-}
+/* The feed itself is built in feed.js, shared with the weekly GitHub job (scripts/build-feed.js). */
+function buildICS(opt){return CNFeed.buildICS({events:cn.events,tasks:cn.tasks},opt,CNFeed.bostonToday(),k=>evtType(k)[1])}
 const hashStr=s=>{let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}return (h>>>0).toString(36)+':'+s.length};
 async function publishFeed(force){
   const F=feedCfg();if(!F.file||!ghReady())return false;
@@ -2847,7 +2839,7 @@ document.addEventListener('click',e=>{
     case 'task-filter':taskFilter=a.dataset.f;$$('[data-action="task-filter"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===taskFilter)));renderTaskList();break;
     case 'task-import':closeMenus();importTasks(a.dataset.src);break;
     case 'evt-new':eventModal(null,a.dataset.date);break;
-    case 'evt-edit':e.stopPropagation();eventModal(cn.events.find(x=>x.id===a.dataset.id));break;
+    case 'evt-edit':e.stopPropagation();eventModal(cn.events.find(x=>x.id===a.dataset.id),null,a.dataset.day||null);break;
     case 'cal-step':calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+a.dataset.d),1);refresh();break;
     case 'cal-today':{const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1);calSel=todayY();refresh();break}
     case 'cal-import':planImportModal();break;

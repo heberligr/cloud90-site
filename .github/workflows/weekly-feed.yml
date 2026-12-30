@@ -1,0 +1,37 @@
+name: Weekly calendar feed
+
+# Every Monday, add next week's repeating events to the feed, even if nobody opened the site.
+# 05:17 UTC is just after midnight in Boston (00:17 EST, 01:17 EDT).
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: calendar-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build the feed
+        env:
+          DATA_TOKEN: ${{ secrets.CLOUD90_DATA_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+          DATA_REPO: ${{ vars.DATA_REPO || 'cloud90-data' }}
+        run: node scripts/build-feed.js
+      - name: Commit if it changed
+        run: |
+          git add -A -- 'calendar-*.ics'
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898333+github-actions[bot]@users.noreply.github.com" commit -q -m "Weekly calendar feed"
+          git pull -q --rebase origin "${GITHUB_REF_NAME}"
+          git push -q origin "HEAD:${GITHUB_REF_NAME}"
