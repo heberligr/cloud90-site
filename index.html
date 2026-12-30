@@ -685,6 +685,8 @@ select.tinput{height:38px}
 .cday:hover{background:var(--surface-2)}
 .cday.out{background:var(--surface-2)}
 .cday.out .dnum{color:var(--faint)}
+.cmonth{grid-column:1/-1;padding:9px 10px 7px;font-size:13px;font-weight:650;color:var(--ink);background:var(--surface);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.cmon{position:absolute;top:9px;right:8px;font-size:11px;font-weight:650;letter-spacing:.02em;color:var(--accent-text,var(--accent))}
 .cday.sel{box-shadow:inset 0 0 0 2px var(--accent)}
 .cday:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
 .dnum{font-size:12.5px;font-weight:600;color:var(--ink-2);width:24px;height:24px;display:grid;place-items:center;border-radius:50%}
@@ -1721,16 +1723,19 @@ function importTasks(src){
 }
 
 /* ---------- Calendar ---------- */
-let calMonth=null,calSel=todayY();
+/* The calendar runs down from the current week (weeks start Monday), CAL_WEEKS rows at a time. */
+const CAL_WEEKS=8,monOf=s=>addDays(s,-((parseYmd(s).getDay()+6)%7));
+let calWeek=null,calSel=todayY();
+function showDay(s){const base=calWeek||monOf(todayY()),end=addDays(base,CAL_WEEKS*7-1);if(s>=base&&s<=end){calWeek=base;return}const cur=monOf(todayY());calWeek=s>=cur&&s<=addDays(cur,CAL_WEEKS*7-1)?cur:monOf(s)}
 function viewCalendar(){
-  if(!calMonth){const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1)}
-  const label=calMonth.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  if(!calWeek)calWeek=monOf(todayY());const last=addDays(calWeek,CAL_WEEKS*7-1),a0=parseYmd(calWeek),a1=parseYmd(last);
+  const label=`${a0.toLocaleDateString(undefined,{month:'short',day:'numeric',...(a0.getFullYear()!==a1.getFullYear()?{year:'numeric'}:{})})} – ${a1.toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}`;
   return `<div class="view wide">
   <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">Calendar</h1><p class="sub">Meetings, client check‑ins, build sessions and deadlines for Cloud Ninety.${cn.semStart?` Week 1 starts ${esc(fmtDay(cn.semStart))}.`:''}</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" data-action="cal-export">${ic('i-calendar')}Phone calendar</button><button class="btn btn-secondary" type="button" data-action="cal-import">${ic('i-clock')}Add semester plan</button><button class="btn btn-primary" type="button" data-action="evt-new">${ic('i-plus')}New event</button></div></header>
   <div class="cal-wrap">
     <section class="panel cal">
-      <div class="cal-head"><h2>${esc(label)}</h2><div class="cal-nav"><button class="btn btn-ghost" type="button" data-action="cal-today">Today</button><button class="icon-btn" type="button" data-action="cal-step" data-d="-1" aria-label="Previous month">${ic('i-chev-r','flip')}</button><button class="icon-btn" type="button" data-action="cal-step" data-d="1" aria-label="Next month">${ic('i-chev-r')}</button></div></div>
+      <div class="cal-head"><h2>${esc(label)}</h2><div class="cal-nav"><button class="btn btn-ghost" type="button" data-action="cal-today">This week</button><button class="icon-btn" type="button" data-action="cal-step" data-d="-1" aria-label="Earlier weeks">${ic('i-chev-r','flip')}</button><button class="icon-btn" type="button" data-action="cal-step" data-d="1" aria-label="Later weeks">${ic('i-chev-r')}</button></div></div>
       <div class="cal-dow">${[0,1,2,3,4,5,6].map(i=>`<span>${new Date(2024,0,8+i).toLocaleDateString(undefined,{weekday:'short'})}</span>`).join('')}</div>
       <div class="cal-grid" id="calGrid"></div>
       <div class="cal-legend">${EVT.map(e=>`<span><i style="background:${e[2]}"></i>${e[1]}</span>`).join('')}<span><b class="lg-task"></b>Action item due</span></div>
@@ -1746,11 +1751,14 @@ function upcomingOcc(from){return cn.events.map(e=>{const d=nextOcc(e,from);retu
 const repLabel=e=>!e.repeat?'':e.stopped?'Repeat ended':e.repeat==='daily'?'Repeats daily':'Repeats weekly · '+DOW.filter(i=>repDays(e).includes(i)).map(i=>dowName(i)).join(', ');
 function eventsOn(day){return cn.events.filter(e=>occursOn(e,day)&&!(e.type==='deadline'&&cn.tasks.some(t=>t.due===day&&t.title===e.title))).sort((a,b)=>(a.start||'').localeCompare(b.start||''))}
 function renderCalendar(){
-  const g=$('#calGrid');if(!g)return;const first=new Date(calMonth);const start=new Date(first);start.setDate(1-(first.getDay()+6)%7);const td=todayY();let h='';
-  for(let i=0;i<42;i++){const d=new Date(start);d.setDate(start.getDate()+i);const k=ymd(d);const ev=eventsOn(k);const out=d.getMonth()!==calMonth.getMonth();
+  const g=$('#calGrid');if(!g)return;const td=todayY();let h='';
+  for(let i=0;i<CAL_WEEKS*7;i++){const k=addDays(calWeek,i),d=parseYmd(k);const ev=eventsOn(k);const out=k<td;
+    if(i%7===0){const wk=[0,1,2,3,4,5,6].map(j=>addDays(k,j)),one=wk.find(x=>x.endsWith('-01')),mname=x=>parseYmd(x).toLocaleDateString(undefined,{month:'long',year:'numeric'});
+      const lbl=i===0?(one&&one!==k?`${parseYmd(k).toLocaleDateString(undefined,{month:'long',...(k.slice(0,4)!==one.slice(0,4)?{year:'numeric'}:{})})} – ${mname(one)}`:mname(k)):one?mname(one):'';
+      if(lbl)h+=`<div class="cmonth" role="presentation">${esc(lbl)}</div>`}
     const dt=cn.tasks.filter(t=>t.due===k).sort((x,y)=>(x.status==='done')-(y.status==='done'));const items=[...ev.map(e=>['e',e]),...dt.map(t=>['t',t])];
     h+=`<div class="cday ${out?'out':''} ${k===td?'today':''} ${k===calSel?'sel':''}" data-day="${k}" role="button" tabindex="${k===calSel?0:-1}" aria-label="${esc(d.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}, ${ev.length} events, ${dt.length} action items due">
-      <span class="dnum">${d.getDate()}</span>
+      <span class="dnum">${d.getDate()}</span>${d.getDate()===1?`<span class="cmon">${esc(d.toLocaleDateString(undefined,{month:'short'}))}</span>`:''}
       ${items.slice(0,3).map(([kind,x])=>kind==='e'?`<button type="button" class="cev" data-action="evt-edit" data-id="${x.id}" data-day="${k}" title="${x.repeat?esc(repLabel(x)):''}" style="--c:${evtType(x.type)[2]}"><i></i>${x.start?`<em>${esc(fmtTime(x.start))}</em>`:''}${esc(x.title)}</button>`
         :`<button type="button" class="ctask ${x.status==='done'?'done':''} ${x.status!=='done'&&k<td?'late':''}" data-action="task-edit" data-id="${x.id}" data-task="${x.id}" title="Action item${x.owner?' · '+esc(x.owner):''}"><span class="ck">${x.status==='done'?ic('i-check'):''}</span>${esc(x.title)}</button>`).join('')}${items.length>3?`<span class="cmore">+${items.length-3} more</span>`:''}</div>`}
   g.innerHTML=h;renderAgenda();
@@ -1807,7 +1815,7 @@ function eventModal(e,date,day){
       else rq={repeat:'',days:[],until:'',stopped:false,skip:[]};
       const data=Object.assign({title,date,start:st,end:en,type:el.querySelector('input[name=fType]:checked').value,location:$('#fLoc',el).value.trim(),notes:$('#fNotes',el).value.trim()},rq);
       if(e){Object.assign(e,data);toast(ended?'Repeat ended. Dates already on the calendar stay.':'Event saved','success')}else{cn.events.push(Object.assign({id:uid('e')},data));toast(on?`Added “${title}”, ${repLabel(data).toLowerCase()}, from ${fmtDay(date)}`:`Added “${title}” on ${fmtDay(date)}`,'success')}
-      if(!(e&&day&&(on||ended)))calSel=date;const d0=parseYmd(date);calMonth=new Date(d0.getFullYear(),d0.getMonth(),1);saveCN();closeModal();refresh()});
+      if(!(e&&day&&(on||ended)))calSel=date;showDay(date);saveCN();closeModal();refresh()});
     $('#fTitle',el).focus();
   }});
 }
@@ -1825,7 +1833,7 @@ function planImportModal(){
       const have=new Set(cn.events.map(e=>e.title+'|'+e.date));const fresh=add.filter(e=>!have.has(e.title+'|'+e.date));
       const ids=fresh.map(e=>{const id=uid('e');cn.events.push(Object.assign({id,start:'',end:'',location:''},e));return id});
       cn.tasks.forEach(t=>{if(!t.due){const m=t.title.match(/by week (\d+)/i);if(m)t.due=addDays(s,(+m[1]-1)*7+4)}});
-      const d0=parseYmd(s);calMonth=new Date(d0.getFullYear(),d0.getMonth(),1);calSel=s;saveCN();closeModal();refresh();
+      showDay(s);calSel=s;saveCN();closeModal();refresh();
       toast(`Added ${fresh.length} plan event${fresh.length===1?'':'s'}`,'success',{label:'Undo',run:()=>{cn.events=cn.events.filter(e=>!ids.includes(e.id));saveCN();refresh()}});
     });$('#fStartD',el).focus();
   }});
@@ -2699,7 +2707,7 @@ document.addEventListener('click',e=>{const d=e.target.closest&&e.target.closest
 document.addEventListener('dblclick',e=>{const d=e.target.closest&&e.target.closest('.cday');if(!d||e.target.closest('[data-action]'))return;eventModal(null,d.dataset.day)});
 document.addEventListener('keydown',e=>{const d=e.target.closest&&e.target.closest('.cday');if(!d)return;
   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(calSel===d.dataset.day)eventModal(null,d.dataset.day);else d.click();return}
-  const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(mv){e.preventDefault();const n=addDays(d.dataset.day,mv);const t=$(`.cday[data-day="${n}"]`);if(t){t.click();t.focus()}else{calSel=n;const nd=parseYmd(n);calMonth=new Date(nd.getFullYear(),nd.getMonth(),1);refresh();$(`.cday[data-day="${n}"]`)?.focus()}}});
+  const mv={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];if(mv){e.preventDefault();const n=addDays(d.dataset.day,mv);const t=$(`.cday[data-day="${n}"]`);if(t){t.click();t.focus()}else{calSel=n;calWeek=monOf(n<calWeek?addDays(n,-7*(CAL_WEEKS-1)):n);refresh();$(`.cday[data-day="${n}"]`)?.focus()}}});
 document.addEventListener('submit',e=>{if(e.target.id!=='taskQuick')return;e.preventDefault();const i=$('#taskQuickIn');const t=i.value.trim();if(!t)return;cn.tasks.push({id:uid('t'),title:t,owner:'',due:'',priority:'med',status:'todo',area:'',notes:'',created:Date.now()});saveCN();i.value='';
   if(taskFilter==='done'){taskFilter='open'}refresh();$('#taskQuickIn')?.focus();toast('Added. Click it to set an owner and due date.','success')});
 /* ================= Tab indicator ================= */
@@ -2833,15 +2841,15 @@ document.addEventListener('click',e=>{
     case 'task-new':taskModal(null);break;
     case 'task-edit':taskModal(cn.tasks.find(x=>x.id===a.dataset.id));break;
     case 'task-del':delTask(a.dataset.id);break;
-    case 'task-cal':{const t=cn.tasks.find(x=>x.id===a.dataset.id);if(!t||!t.due)break;calSel=t.due;const d0=parseYmd(t.due);calMonth=new Date(d0.getFullYear(),d0.getMonth(),1);go('calendar');
+    case 'task-cal':{const t=cn.tasks.find(x=>x.id===a.dataset.id);if(!t||!t.due)break;calSel=t.due;showDay(t.due);go('calendar');
       requestAnimationFrame(()=>{$$(`[data-task="${t.id}"]`).forEach(el=>{el.classList.add('flash-task');setTimeout(()=>el.classList.remove('flash-task'),1800)});$(`.cday[data-day="${t.due}"]`)?.scrollIntoView({block:'center',behavior:reduced?'auto':'smooth'})});break}
     case 'task-toggle':{const t=cn.tasks.find(x=>x.id===a.dataset.id);if(!t)break;const was=t.status;t.status=a.checked?'done':'todo';t.doneAt=a.checked?Date.now():null;saveCN();setTimeout(refresh,220);if(a.checked)toast(`Done: ${t.title}`,'success',{label:'Undo',run:()=>{t.status=was;t.doneAt=null;saveCN();refresh()}});break}
     case 'task-filter':taskFilter=a.dataset.f;$$('[data-action="task-filter"]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.f===taskFilter)));renderTaskList();break;
     case 'task-import':closeMenus();importTasks(a.dataset.src);break;
     case 'evt-new':eventModal(null,a.dataset.date);break;
     case 'evt-edit':e.stopPropagation();eventModal(cn.events.find(x=>x.id===a.dataset.id),null,a.dataset.day||null);break;
-    case 'cal-step':calMonth=new Date(calMonth.getFullYear(),calMonth.getMonth()+(+a.dataset.d),1);refresh();break;
-    case 'cal-today':{const d=new Date();calMonth=new Date(d.getFullYear(),d.getMonth(),1);calSel=todayY();refresh();break}
+    case 'cal-step':calWeek=addDays(calWeek||monOf(todayY()),(+a.dataset.d)*28);refresh();break;
+    case 'cal-today':{calWeek=monOf(todayY());calSel=todayY();refresh();break}
     case 'cal-import':planImportModal();break;
     case 'cal-export':exportModal();break;
     case 'role-new':roleModal(null);break;
