@@ -780,6 +780,14 @@ select.tinput{height:38px}
 .ae .elt{font:500 11.5px Inter,system-ui,sans-serif;fill:var(--muted)}
 .ae.sel .elt{fill:var(--accent-text)}
 .arr{fill:var(--muted)} .arr.sel{fill:var(--accent)}
+.af .fbox{fill:var(--fc);fill-opacity:.06;stroke:var(--fc);stroke-opacity:.55;stroke-width:1.5;stroke-dasharray:6 4;cursor:move}
+.af.sel .fbox{stroke-opacity:1;stroke-width:2.25;fill-opacity:.1;stroke-dasharray:none}
+.af .flbl{font:700 13px Inter,system-ui,sans-serif;fill:var(--fc);pointer-events:none;letter-spacing:.01em}
+.fmem{list-style:none;margin:0 0 6px;padding:0;font-size:13px;color:var(--ink-2)}
+.fmem li{display:flex;align-items:center;gap:6px;padding:3px 0;border-top:1px solid var(--line)}
+.fmem li:first-child{border-top:0}
+.fmem li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fmem .icon-btn{width:26px;height:26px}
 .marq{fill:var(--accent);fill-opacity:.08;stroke:var(--accent);stroke-width:1.25;stroke-dasharray:5 4;pointer-events:none}
 .tmp{stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4;pointer-events:none}
 .arch-empty[hidden]{display:none}
@@ -1958,6 +1966,16 @@ function archTemplate(){
 /* ---------- Interaction flow (flowchart; same editor, second diagram) ---------- */
 const FKINDS=[['start','Event'],['decision','Decision'],['action','Action'],['end','End state'],['fault','Fault']];
 const FDEF={start:'New event',decision:'Condition?',action:'Action',end:'End state',fault:'Fault response'};
+/* ---------- Subsystem frames: a labeled box that always wraps its member blocks ---------- */
+const FRAME_COLS=['#2B7FFF','#C77700','#2F8F6B','#7A4FC4','#E8618C','#5F6776'];
+const groupsOf=()=>{const A=archData();return A.groups||(A.groups=[])};
+function frameInfo(g){const r=g.roleId&&(cn.roles||[]).find(x=>x.id===g.roleId);return {name:r?r.title:(g.name||'Subsystem'),color:(r&&r.color)||g.color||'#2B7FFF',linked:!!r}}
+function frameBox(g){const ns=g.members.map(nodeById).filter(Boolean);if(!ns.length)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  ns.forEach(n=>{const B=box(n);x0=Math.min(x0,B.x);y0=Math.min(y0,B.y);x1=Math.max(x1,B.x+B.w);y1=Math.max(y1,B.y+B.h)});
+  return {x:x0-18,y:y0-38,w:x1-x0+36,h:y1-y0+56}}
+function groupOfNode(id){return groupsOf().find(g=>g.members.includes(id))}
+function setNodeGroup(ids,gid){groupsOf().forEach(g=>{g.members=g.members.filter(m=>!ids.includes(m))});if(gid){const g=groupsOf().find(x=>x.id===gid);if(g)g.members.push(...ids)}
+  const A=archData();A.groups=A.groups.filter(g=>g.members.length)}
 function archTabs(on){const n=(cn.flow&&cn.flow.nodes||[]).length,b=(cn.arch&&cn.arch.nodes||[]).length;
   return `<nav class="subtabs" aria-label="Architecture views"><a href="#architecture" ${on==='architecture'?'aria-current="page"':''}>${ic('i-flow')}System architecture${b?`<span class="count">${b}</span>`:''}</a><a href="#interactions" ${on==='interactions'?'aria-current="page"':''}>${ic('i-bolt')}Interaction flow${n?`<span class="count">${n}</span>`:''}</a></nav>`}
 function flowTemplate(){
@@ -2106,6 +2124,9 @@ function drawArch(){
   const vp=$('#archVp');if(!vp)return;const A=archData();const v=ae.view;
   vp.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${v.k})`);$('#archZoom').textContent=Math.round(v.k*100)+'%';
   let h=`<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#archGrid)" class="bg"/>`;
+  (A.groups||[]).forEach(g=>{const F=frameBox(g);if(!F)return;const fi=frameInfo(g);const sel=ae.sel&&ae.sel.type==='frame'&&ae.sel.id===g.id;
+    h+=`<g class="af ${sel?'sel':''}" data-group="${g.id}" style="--fc:${esc(fi.color)}"><rect x="${F.x}" y="${F.y}" width="${F.w}" height="${F.h}" rx="14" class="fbox"/>
+      <text x="${F.x+14}" y="${F.y+22}" class="flbl">${esc(fi.name)}</text></g>`});
   const RT=routeAll(A);
   A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
     h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"${e.both?` marker-start="url(#${sel?'arrSel':'arr'})"`:''}/>`;
@@ -2123,16 +2144,32 @@ function drawArch(){
 }
 function drawInspector(){
   const box=$('#archInsp');if(!box)return;const A=archData();const s=ae.sel;
+  if(s&&s.type==='frame'){const g=groupsOf().find(x=>x.id===s.id);if(!g){ae.sel=null;return drawInspector()}const fi=frameInfo(g);const R=cn.roles||[];
+    box.innerHTML=`<div class="panel-head"><h2>Subsystem frame</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Ungroup" data-tip="Ungroup (keeps the blocks)">${ic('i-trash')}</button></div><div class="insp-body">
+      <label class="flabel" for="inFrameRole">Subsystem</label><select class="tinput" id="inFrameRole"><option value="">Custom name…</option>${R.map(r=>`<option value="${r.id}" ${g.roleId===r.id?'selected':''}>${esc(r.title)}</option>`).join('')}</select>
+      ${fi.linked?`<p class="insp-note">Name and color come from the <a href="#roles">Subsystems</a> page.</p>`:`<label class="flabel" for="inFrameName">Name</label><input class="tinput" id="inFrameName">
+      <span class="flabel">Color</span><div class="swatches" role="radiogroup" aria-label="Frame color">${FRAME_COLS.map(c=>`<label><input type="radio" name="inFrameCol" value="${c}" ${fi.color===c?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>`}
+      <span class="flabel">Blocks in this frame <span>(${g.members.length})</span></span><ul class="fmem">${g.members.map(id=>{const n=nodeById(id);return n?`<li><span>${esc(nodeLines(n).join(' '))}</span><button class="icon-btn" type="button" data-action="frame-rm" data-id="${id}" aria-label="Remove from frame" data-tip="Remove">${ic('i-x')}</button></li>`:''}).join('')}</ul>
+      <p class="insp-note">Drag the frame to move everything in it. To add blocks, select them and pick this frame in their panel, or Shift+drag a box around them and choose Add to frame.</p></div>`;
+    const sl=$('#inFrameRole');sl.addEventListener('change',()=>{pushHist();if(sl.value)g.roleId=sl.value;else{delete g.roleId;g.name=g.name||fi.name;g.color=g.color||fi.color}saveCN();drawArch();drawInspector()});
+    const ni=$('#inFrameName');if(ni){ni.value=g.name||'';ni.addEventListener('focus',()=>pushHist(),{once:true});ni.addEventListener('input',()=>{g.name=ni.value;saveCN();drawArch()})}
+    $$('input[name=inFrameCol]',box).forEach(r=>r.addEventListener('change',()=>{pushHist();g.color=r.value;saveCN();drawArch()}));return}
+  const frameOpts=(cur)=>`<option value="">None</option>${groupsOf().map(g=>`<option value="${g.id}" ${cur===g.id?'selected':''}>${esc(frameInfo(g).name)}</option>`).join('')}<option value="__new">New frame…</option>`;
   if(s&&s.type==='multi'){s.ids=s.ids.filter(id=>nodeById(id));if(s.ids.length<2){ae.sel=s.ids.length?{type:'node',id:s.ids[0]}:null;return drawInspector()}
     box.innerHTML=`<div class="panel-head"><h2>${s.ids.length} blocks selected</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Delete selected blocks" data-tip="Delete">${ic('i-trash')}</button></div><div class="insp-body">
-      <ul class="howto"><li><b>Drag</b> any selected block to move them all.</li><li><b>Delete</b> removes them and their connections; undo with ${isMac?'⌘':'Ctrl'}+Z.</li><li>Click empty space or press Esc to clear the selection.</li></ul></div>`;return}
+      <ul class="howto"><li><b>Drag</b> any selected block to move them all.</li><li><b>Delete</b> removes them and their connections; undo with ${isMac?'⌘':'Ctrl'}+Z.</li><li>Click empty space or press Esc to clear the selection.</li></ul>
+      <button class="btn btn-primary" type="button" data-action="frame-new" style="width:100%">${ic('i-layers')}Group into a subsystem frame</button>
+      ${groupsOf().length?`<label class="flabel" for="inMultiFrame" style="margin-top:12px">Or add to frame</label><select class="tinput" id="inMultiFrame">${frameOpts('')}</select>`:''}</div>`;
+    const mf=$('#inMultiFrame');if(mf)mf.addEventListener('change',()=>{if(mf.value==='__new')return makeFrame(s.ids);pushHist();setNodeGroup(s.ids,mf.value);saveCN();drawArch();toast(mf.value?'Added to frame':'Removed from frames','success')});return}
   if(s&&s.type==='node'){const n=nodeById(s.id);if(!n){ae.sel=null;return drawInspector()}
     const ins=A.edges.filter(e=>e.to===n.id).length,outs=A.edges.filter(e=>e.from===n.id).length;
     box.innerHTML=`<div class="panel-head"><h2>Block</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Delete block" data-tip="Delete">${ic('i-trash')}</button></div><div class="insp-body">
       <label class="flabel" for="inLabel">Label <span>(Enter for a new line)</span></label><textarea class="tinput" id="inLabel" rows="3"></textarea>
       <span class="flabel">Type</span><div class="kind-pick" role="radiogroup" aria-label="Block type">${kindsNow().map(k=>`<label><input type="radio" name="inKind" value="${k[0]}" ${n.kind===k[0]?'checked':''}><span><span class="kind-sw ${k[0]}"></span>${k[1]}</span></label>`).join('')}</div>
       <p class="insp-note">${ins} incoming · ${outs} outgoing connection${outs===1?'':'s'}</p>
+      <label class="flabel" for="inFrame">Subsystem frame</label><select class="tinput" id="inFrame" style="margin-bottom:12px">${frameOpts((groupOfNode(n.id)||{}).id||'')}</select>
       <button class="btn btn-secondary" type="button" data-action="arch-dup" style="width:100%">${ic('i-copy')}Duplicate block</button></div>`;
+    const fs=$('#inFrame');fs.addEventListener('change',()=>{if(fs.value==='__new')return makeFrame([n.id]);pushHist();setNodeGroup([n.id],fs.value);saveCN();drawArch()});
     const ta=$('#inLabel');ta.value=n.label||'';ta.addEventListener('focus',()=>pushHist(),{once:true});ta.addEventListener('input',()=>{n.label=ta.value;saveCN();drawArch()});
     $$('input[name=inKind]',box).forEach(r=>r.addEventListener('change',()=>{pushHist();n.kind=r.value;saveCN();drawArch()}));return}
   if(s&&s.type==='edge'){const e=A.edges.find(x=>x.id===s.id);if(!e){ae.sel=null;return drawInspector()}const a=nodeById(e.from),b=nodeById(e.to);
@@ -2148,16 +2185,19 @@ function drawInspector(){
     <ul class="howto"><li><b>Add a block</b> with the buttons above, or double‑click the canvas.</li><li><b>Connect</b> by dragging a block’s blue dot onto another block.${isFlow()?' Label a decision’s arrows Yes or No.':''}</li><li><b>Edit</b> by selecting a block or connection; its settings appear here.</li><li><b>Move</b> blocks by dragging; drag empty space to pan, scroll to zoom.</li><li><b>Select several</b> by holding Shift and dragging a box around them, then drag any of them to move the group.</li><li><b>Delete</b> with the Delete key; undo with ${isMac?'⌘':'Ctrl'}+Z.</li></ul>
     <span class="flabel">Block types</span><div class="legend-k">${kindsNow().map(k=>`<span><span class="kind-sw ${k[0]}"></span>${k[1]}</span>`).join('')}</div></div>`;
 }
+function makeFrame(ids){pushHist();setNodeGroup(ids,null);const used=groupsOf().map(g=>frameInfo(g).color);const g={id:uid('g'),name:'New subsystem',color:FRAME_COLS.find(c=>!used.includes(c))||FRAME_COLS[0],members:ids.slice()};
+  archData().groups.push(g);ae.sel={type:'frame',id:g.id};saveCN();drawArch();drawInspector();const ni=$('#inFrameName');if(ni){ni.focus();ni.select()}}
 function worldPt(ev){const r=$('#archSvg').getBoundingClientRect();return {x:(ev.clientX-r.left-ae.view.x)/ae.view.k,y:(ev.clientY-r.top-ae.view.y)/ae.view.k}}
 const snapV=v=>ae.snap?Math.round(v/10)*10:v;
 function addNode(kind,x,y){pushHist();const n={id:uid('n'),label:{system:'System',subsystem:'New subsystem',component:'New component',mech:'Mechanical part',emech:'Electro‑mechanical part',external:'External'}[kind]||FDEF[kind]||'Block',kind,x,y};
   if(x==null){const r=$('#archSvg').getBoundingClientRect();const off=archData().nodes.length%5*16;n.x=snapV((r.width/2-ae.view.x)/ae.view.k-70+off);n.y=snapV((r.height/2-ae.view.y)/ae.view.k-22+off)}
   archData().nodes.push(n);ae.sel={type:'node',id:n.id};saveCN();drawArch();drawInspector();const ta=$('#inLabel');if(ta){ta.focus();ta.select()}}
 function delSel(){const s=ae.sel;if(!s)return;const A=archData();pushHist();
-  if(s.type==='node'||s.type==='multi'){const ids=new Set(s.type==='multi'?s.ids:[s.id]);A.nodes=A.nodes.filter(n=>!ids.has(n.id));A.edges=A.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to))}else A.edges=A.edges.filter(e=>e.id!==s.id);
-  ae.sel=null;saveCN();drawArch();drawInspector();toast(s.type==='multi'?`${s.ids.length} blocks deleted`:s.type==='node'?'Block deleted':'Connection deleted','info',{label:'Undo',run:()=>undoArch(false)})}
+  if(s.type==='frame'){A.groups=(A.groups||[]).filter(g=>g.id!==s.id)}
+  else if(s.type==='node'||s.type==='multi'){const ids=new Set(s.type==='multi'?s.ids:[s.id]);A.nodes=A.nodes.filter(n=>!ids.has(n.id));A.edges=A.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to));if(A.groups){A.groups.forEach(g=>g.members=g.members.filter(m=>!ids.has(m)));A.groups=A.groups.filter(g=>g.members.length)}}else A.edges=A.edges.filter(e=>e.id!==s.id);
+  ae.sel=null;saveCN();drawArch();drawInspector();toast(s.type==='frame'?'Frame removed; its blocks stay':s.type==='multi'?`${s.ids.length} blocks deleted`:s.type==='node'?'Block deleted':'Connection deleted','info',{label:'Undo',run:()=>undoArch(false)})}
 function fitArch(){const A=archData();const svg=$('#archSvg');if(!svg)return;const r=svg.getBoundingClientRect();if(!A.nodes.length){ae.view={x:40,y:40,k:1};drawArch();return}
-  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;A.nodes.forEach(n=>{const {w,h}=nodeSize(n);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+w);y1=Math.max(y1,n.y+h)});
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;A.nodes.forEach(n=>{const {w,h}=nodeSize(n);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+w);y1=Math.max(y1,n.y+h)});(A.groups||[]).forEach(g=>{const F=frameBox(g);if(F){x0=Math.min(x0,F.x);y0=Math.min(y0,F.y);x1=Math.max(x1,F.x+F.w);y1=Math.max(y1,F.y+F.h)}});
   const k=Math.max(.3,Math.min(1.4,Math.min((r.width-60)/(x1-x0),(r.height-60)/(y1-y0))));ae.view={k,x:(r.width-(x1-x0)*k)/2-x0*k,y:(r.height-(y1-y0)*k)/2-y0*k};drawArch()}
 function zoomAt(f,cx,cy){const v=ae.view;const k=Math.max(.25,Math.min(2.5,v.k*f));v.x=cx-(cx-v.x)*(k/v.k);v.y=cy-(cy-v.y)*(k/v.k);v.k=k;drawArch()}
 function initArch(){
@@ -2166,6 +2206,10 @@ function initArch(){
     if(hd){ae.drag={mode:'link',from:hd.dataset.handle};ae.temp={from:hd.dataset.handle,x:p.x,y:p.y};svg.setPointerCapture(ev.pointerId);drawArch();return}
     if(nd&&ae.sel&&ae.sel.type==='multi'&&ae.sel.ids.includes(nd.dataset.node)){const ids=ae.sel.ids;ae.drag={mode:'group',sx:p.x,sy:p.y,start:[...ids.map(id=>{const n=nodeById(id);return [n,n.x,n.y]}),...archData().edges.filter(e=>e.pts&&ids.includes(e.from)&&ids.includes(e.to)).flatMap(e=>e.pts.map(q=>[q,q.x,q.y]))],before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);return}
     if(nd){const n=nodeById(nd.dataset.node);ae.sel={type:'node',id:n.id};ae.drag={mode:'move',id:n.id,ox:p.x-n.x,oy:p.y-n.y,before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);drawArch();drawInspector();return}
+    const fr=t.closest('[data-group]');
+    if(fr&&!nd&&!ed&&!hd&&!ev.shiftKey){const g=groupsOf().find(x=>x.id===fr.dataset.group);if(g){ae.sel={type:'frame',id:g.id};const ids=g.members;
+      ae.drag={mode:'group',sx:p.x,sy:p.y,start:[...ids.map(nodeById).filter(Boolean).map(n=>[n,n.x,n.y]),...archData().edges.filter(e=>e.pts&&ids.includes(e.from)&&ids.includes(e.to)).flatMap(e=>e.pts.map(q=>[q,q.x,q.y]))],before:JSON.stringify(archData()),moved:false};
+      svg.setPointerCapture(ev.pointerId);drawArch();drawInspector();return}}
     const wp=t.closest('[data-wp]');
     if(wp&&ed){const e=archData().edges.find(x=>x.id===ed.dataset.edge);ae.drag={mode:'wp',e,i:+wp.dataset.wp,before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);return}
     if(ed){const e=archData().edges.find(x=>x.id===ed.dataset.edge);const was=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;ae.sel={type:'edge',id:e.id};
@@ -2264,6 +2308,8 @@ const COLS={
   members:{get:()=>prefs.members||[],set:v=>{prefs.members=v},ordered:true},
   nodes:{get:()=>(cn.arch&&cn.arch.nodes)||[]},
   edges:{get:()=>(cn.arch&&cn.arch.edges)||[]},
+  agroups:{get:()=>(cn.arch&&cn.arch.groups)||[]},
+  fgroups:{get:()=>(cn.flow&&cn.flow.groups)||[]},
   fnodes:{get:()=>(cn.flow&&cn.flow.nodes)||[]},
   fedges:{get:()=>(cn.flow&&cn.flow.edges)||[]}
 };
@@ -2294,9 +2340,10 @@ function pruneDel(d){const cut=new Date(Date.now()-90*864e5).toISOString();const
 function docOf(){
   stamp();
   return {version:1,updatedAt:new Date().toISOString(),semStart:cn.semStart||null,
-    tasks:cn.tasks,events:cn.events,roles:cn.roles||[],arch:{nodes:COLS.nodes.get(),edges:COLS.edges.get()},flow:{nodes:COLS.fnodes.get(),edges:COLS.fedges.get()},
+    tasks:cn.tasks,events:cn.events,roles:cn.roles||[],arch:{nodes:COLS.nodes.get(),edges:COLS.edges.get(),groups:COLS.agroups.get()},flow:{nodes:COLS.fnodes.get(),edges:COLS.fedges.get(),groups:COLS.fgroups.get()},
     members:prefs.members||[],prefs:SINGLES.prefs(),feed:feedCfg(),stamps:cn.stamps||{},deleted:pruneDel(cn.deleted||{})};
 }
+const normGroup=g=>Object.assign({},g,{members:Array.isArray(g.members)?g.members.filter(x=>typeof x==='string'):[]});
 function normDoc(o){
   if(!o||typeof o!=='object'||Array.isArray(o))throw new Error('That file isn’t a workspace backup.');
   if(!['tasks','events','roles','arch','flow','members','prefs'].some(k=>k in o))throw new Error('That file doesn’t look like a Cloud Ninety workspace backup.');
@@ -2305,7 +2352,7 @@ function normDoc(o){
   const A=o.arch&&typeof o.arch==='object'?o.arch:{};const FL=o.flow&&typeof o.flow==='object'?o.flow:{};const P=o.prefs&&typeof o.prefs==='object'?o.prefs:{};
   return {version:1,semStart:typeof o.semStart==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(o.semStart)?o.semStart:null,
     tasks:arr(o.tasks,'t'),events:arr(o.events,'e'),roles:byOrder(arr(o.roles,'r')),members:byOrder(arr(o.members||P.members,'m')),
-    arch:{nodes:arr(A.nodes,'n'),edges:arr(A.edges,'e')},flow:{nodes:arr(FL.nodes,'n'),edges:arr(FL.edges,'e')},
+    arch:{nodes:arr(A.nodes,'n'),edges:arr(A.edges,'e'),groups:arr(A.groups,'g').map(normGroup)},flow:{nodes:arr(FL.nodes,'n'),edges:arr(FL.edges,'e'),groups:arr(FL.groups,'g').map(normGroup)},
     prefs:{ranks:P.ranks&&typeof P.ranks==='object'?P.ranks:{},theme:P.theme==='light'||P.theme==='dark'?P.theme:null},
     feed:Object.assign({},FEED_DEFAULTS,o.feed&&typeof o.feed==='object'?o.feed:{}),
     stamps:o.stamps&&typeof o.stamps==='object'?o.stamps:{},deleted:o.deleted&&typeof o.deleted==='object'?o.deleted:{}};
@@ -2330,8 +2377,9 @@ function mergeDocs(L,R){
     return out};
   const nodes=list('nodes',L.arch.nodes,R.arch.nodes);const ids=new Set(nodes.map(n=>n.id));
   const LF=L.flow||{nodes:[],edges:[]},RF=R.flow||{nodes:[],edges:[]};const fnodes=list('fnodes',LF.nodes,RF.nodes);const fids=new Set(fnodes.map(n=>n.id));
+  const grp=(c,a,b,keep)=>list(c,a||[],b||[]).map(g=>Object.assign({},g,{members:(g.members||[]).filter(m=>keep.has(m))})).filter(g=>g.members.length);
   const out={version:1,tasks:list('tasks',L.tasks,R.tasks),events:list('events',L.events,R.events),roles:list('roles',L.roles,R.roles,true),
-    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>ids.has(e.from)&&ids.has(e.to))},flow:{nodes:fnodes,edges:list('fedges',LF.edges,RF.edges).filter(e=>fids.has(e.from)&&fids.has(e.to))},stamps:{},deleted:del};
+    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>ids.has(e.from)&&ids.has(e.to)),groups:grp('agroups',L.arch.groups,R.arch.groups,ids)},flow:{nodes:fnodes,edges:list('fedges',LF.edges,RF.edges).filter(e=>fids.has(e.from)&&fids.has(e.to)),groups:grp('fgroups',LF.groups,RF.groups,fids)},stamps:{},deleted:del};
   for(const k of ['semStart','prefs','feed']){const src=(L.stamps[k]||'')>(R.stamps[k]||'')?L:R;out[k]=src[k];if(src.stamps[k])out.stamps[k]=src.stamps[k]}
   if(!out.feed.file)out.feed=Object.assign({},out.feed,{file:L.feed.file||R.feed.file||''});
   return out;
@@ -2501,7 +2549,7 @@ function createRemote(empty){
 }
 function importDoc(raw){
   const d=normDoc(raw);const now=new Date().toISOString();const keep=new Set();
-  const lists={tasks:d.tasks,events:d.events,roles:d.roles,members:d.members,nodes:d.arch.nodes,edges:d.arch.edges,fnodes:d.flow.nodes,fedges:d.flow.edges};
+  const lists={tasks:d.tasks,events:d.events,roles:d.roles,members:d.members,nodes:d.arch.nodes,edges:d.arch.edges,fnodes:d.flow.nodes,fedges:d.flow.edges,agroups:d.arch.groups||[],fgroups:d.flow.groups||[]};
   for(const [c,list] of Object.entries(lists))list.forEach((x,i)=>{x.updatedAt=now;x.seq=(x.seq||0)+1;if(COLS[c].ordered)x.order=i;keep.add(c+':'+x.id)});
   const del={};for(const [c,C] of Object.entries(COLS))C.get().forEach(x=>{const k=c+':'+x.id;if(!keep.has(k))del[k]=now});
   const cur=feedCfg();d.feed=Object.assign({},d.feed,{file:cur.file||d.feed.file||''});
@@ -3056,6 +3104,8 @@ document.addEventListener('click',e=>{
     case 'arch-elabel':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;pushHist();ed.label=a.dataset.l;saveCN();drawArch();drawInspector();break}
     case 'arch-add':addNode(a.dataset.kind);break;
     case 'arch-del':delSel();break;
+    case 'frame-new':if(ae.sel&&ae.sel.type==='multi')makeFrame(ae.sel.ids);break;
+    case 'frame-rm':{pushHist();setNodeGroup([a.dataset.id],null);if(!groupsOf().some(g=>ae.sel&&g.id===ae.sel.id))ae.sel=null;saveCN();drawArch();drawInspector();break}
     case 'arch-dup':{const n=nodeById(ae.sel&&ae.sel.id);if(!n)break;pushHist();const c=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});archData().nodes.push(c);ae.sel={type:'node',id:c.id};saveCN();drawArch();drawInspector();break}
     case 'arch-both':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;const v=a.dataset.v==='1';if(!!ed.both===v)break;pushHist();if(v)ed.both=true;else delete ed.both;saveCN();drawArch();drawInspector();break}
     case 'arch-unbend':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed||!ed.pts)break;pushHist();delete ed.pts;saveCN();drawArch();drawInspector();break}
