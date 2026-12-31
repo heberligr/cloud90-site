@@ -773,6 +773,8 @@ select.tinput{height:38px}
 .ae.sel .hit{cursor:copy}
 .an .handle{fill:var(--accent);stroke:var(--surface);stroke-width:2;opacity:0;cursor:crosshair;transition:opacity .15s}
 .an:hover .handle,.an.sel .handle{opacity:1}
+.af .handle{fill:var(--fc);stroke:var(--surface);stroke-width:2;opacity:0;cursor:crosshair;transition:opacity .15s}
+.af:hover .handle,.af.sel .handle{opacity:1}
 .ae .hit{stroke:transparent;stroke-width:14;cursor:pointer;fill:none}
 .ae .ln{stroke:var(--muted);stroke-width:1.6;pointer-events:none;fill:none;stroke-linejoin:round}
 .ae.sel .ln{stroke:var(--accent);stroke-width:2.4}
@@ -1941,7 +1943,7 @@ function nodeLines(n){const cw=CHW(n.kind),k=n.kind;const max=Math.max(8,Math.fl
       while(cur.length>max){out.push(cur.slice(0,max));cur=cur.slice(max)}});
     out.push(cur.trimEnd())});
   return out}
-function nodeSize(n){const lines=nodeLines(n);const cw=CHW(n.kind);const tw=Math.max(...lines.map(l=>l.length))*cw;
+function nodeSize(n){if(n._w)return {w:n._w,h:n._h};const lines=nodeLines(n);const cw=CHW(n.kind);const tw=Math.max(...lines.map(l=>l.length))*cw;
   if(n.kind==='decision'){const w=Math.min(MAXW('decision'),Math.max(150,tw*1.45+40));return {w,h:Math.max(80,lines.length*18*1.45+40)}}
   const w=Math.min(MAXW(n.kind),Math.max(n.kind==='system'?170:130,tw+34));return {w,h:Math.max(44,20+lines.length*18)}}
 function nodeById(id){return archData().nodes.find(n=>n.id===id)}
@@ -1973,9 +1975,13 @@ function frameInfo(g){const r=g.roleId&&(cn.roles||[]).find(x=>x.id===g.roleId);
 function frameBox(g){const ns=g.members.map(nodeById).filter(Boolean);if(!ns.length)return null;let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
   ns.forEach(n=>{const B=box(n);x0=Math.min(x0,B.x);y0=Math.min(y0,B.y);x1=Math.max(x1,B.x+B.w);y1=Math.max(y1,B.y+B.h)});
   return {x:x0-18,y:y0-38,w:x1-x0+36,h:y1-y0+56}}
+/* An arrow end can be a block or a frame: a frame acts as a box the size of its border. */
+function endOf(id){const n=nodeById(id);if(n)return n;const g=groupsOf().find(x=>x.id===id);const F=g&&frameBox(g);return F?{id,kind:'frame',x:F.x,y:F.y,_w:F.w,_h:F.h}:null}
+function endName(id){const n=nodeById(id);if(n)return (n.label||'').split('\n')[0];const g=groupsOf().find(x=>x.id===id);return g?frameInfo(g).name+' (frame)':''}
+function pruneFrames(A){A=A||archData();if(A.groups)A.groups=A.groups.filter(g=>g.members.length);const live=new Set([...A.nodes.map(n=>n.id),...(A.groups||[]).map(g=>g.id)]);A.edges=A.edges.filter(e=>live.has(e.from)&&live.has(e.to))}
 function groupOfNode(id){return groupsOf().find(g=>g.members.includes(id))}
 function setNodeGroup(ids,gid){groupsOf().forEach(g=>{g.members=g.members.filter(m=>!ids.includes(m))});if(gid){const g=groupsOf().find(x=>x.id===gid);if(g)g.members.push(...ids)}
-  const A=archData();A.groups=A.groups.filter(g=>g.members.length)}
+  pruneFrames()}
 function archTabs(on){const n=(cn.flow&&cn.flow.nodes||[]).length,b=(cn.arch&&cn.arch.nodes||[]).length;
   return `<nav class="subtabs" aria-label="Architecture views"><a href="#architecture" ${on==='architecture'?'aria-current="page"':''}>${ic('i-flow')}System architecture${b?`<span class="count">${b}</span>`:''}</a><a href="#interactions" ${on==='interactions'?'aria-current="page"':''}>${ic('i-bolt')}Interaction flow${n?`<span class="count">${n}</span>`:''}</a></nav>`}
 function flowTemplate(){
@@ -2068,7 +2074,7 @@ function manualRoute(a,b,pts){
 /* Elbow routing: each arrow leaves the side of its block that faces the other block,
    and arrows sharing a side are spread along it so they stay apart. */
 function routeAll(A){
-  const byId=new Map(A.nodes.map(n=>[n.id,n]));const ports=new Map(),info=new Map(),out=new Map(),used=new Map(),lanes=new Map();
+  const byId=new Map(A.nodes.map(n=>[n.id,n]));(A.groups||[]).forEach(g=>{const e=endOf(g.id);if(e)byId.set(g.id,e)});const ports=new Map(),info=new Map(),out=new Map(),used=new Map(),lanes=new Map();
   const boxes=A.nodes.map(n=>[n.id,box(n)]);
   const hits=(x0,y0,x1,y1,skip)=>boxes.filter(([id,B])=>!skip.includes(id)&&B.x<Math.max(x0,x1)&&B.x+B.w>Math.min(x0,x1)&&B.y<Math.max(y0,y1)&&B.y+B.h>Math.min(y0,y1)).map(x=>x[1]);
   const opp={l:'r',r:'l',t:'b',b:'t'};
@@ -2126,14 +2132,14 @@ function drawArch(){
   let h=`<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#archGrid)" class="bg"/>`;
   (A.groups||[]).forEach(g=>{const F=frameBox(g);if(!F)return;const fi=frameInfo(g);const sel=ae.sel&&ae.sel.type==='frame'&&ae.sel.id===g.id;
     h+=`<g class="af ${sel?'sel':''}" data-group="${g.id}" style="--fc:${esc(fi.color)}"><rect x="${F.x}" y="${F.y}" width="${F.w}" height="${F.h}" rx="14" class="fbox"/>
-      <text x="${F.x+14}" y="${F.y+22}" class="flbl">${esc(fi.name)}</text></g>`});
+      <text x="${F.x+14}" y="${F.y+22}" class="flbl">${esc(fi.name)}</text><circle cx="${F.x+F.w}" cy="${F.y+F.h/2}" r="6.5" class="handle" data-handle="${g.id}"><title>Drag to connect</title></circle></g>`});
   const RT=routeAll(A);
-  A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
+  A.edges.forEach(e=>{const a=endOf(e.from),b=endOf(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
     h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"${e.both?` marker-start="url(#${sel?'arrSel':'arr'})"`:''}/>`;
     if(sel&&e.pts)e.pts.forEach((q,i)=>{h+=`<circle cx="${q.x}" cy="${q.y}" r="6" class="wp" data-wp="${i}"><title>Drag to move · double-click to remove</title></circle>`});
     if(e.label){const [mx,my]=r.mid,w=e.label.length*6.3+14;h+=`<rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="6" class="elbg"/><text x="${mx}" y="${my+4}" text-anchor="middle" class="elt">${esc(e.label)}</text>`}
     h+=`</g>`});
-  if(ae.temp){const a=nodeById(ae.temp.from);if(a){const [x1,y1]=clipPt(a,ae.temp.x,ae.temp.y);h+=`<line x1="${x1}" y1="${y1}" x2="${ae.temp.x}" y2="${ae.temp.y}" class="tmp" marker-end="url(#arrSel)"/>`}}
+  if(ae.temp){const a=endOf(ae.temp.from);if(a){const [x1,y1]=clipPt(a,ae.temp.x,ae.temp.y);h+=`<line x1="${x1}" y1="${y1}" x2="${ae.temp.x}" y2="${ae.temp.y}" class="tmp" marker-end="url(#arrSel)"/>`}}
   A.nodes.forEach(n=>{const {w,h:hh}=nodeSize(n);const sel=ae.sel&&(ae.sel.type==='node'&&ae.sel.id===n.id||ae.sel.type==='multi'&&ae.sel.ids.includes(n.id));const lines=nodeLines(n);
     h+=`<g class="an k-${n.kind} ${sel?'sel':''}" data-node="${n.id}" transform="translate(${n.x} ${n.y})">${n.kind==='decision'?`<polygon points="${w/2},0 ${w},${hh/2} ${w/2},${hh} 0,${hh/2}" class="box" stroke-linejoin="round"/>`:`<rect width="${w}" height="${hh}" rx="${n.kind==='start'||n.kind==='end'?hh/2:n.kind==='system'?14:10}" class="box"/>`}
       <text x="${w/2}" y="${hh/2-(lines.length-1)*9+4.5}" text-anchor="middle" class="lbl">${lines.map((l,i)=>`<tspan x="${w/2}" dy="${i?18:0}">${esc(l)}</tspan>`).join('')}</text>
@@ -2150,7 +2156,7 @@ function drawInspector(){
       ${fi.linked?`<p class="insp-note">Name and color come from the <a href="#roles">Subsystems</a> page.</p>`:`<label class="flabel" for="inFrameName">Name</label><input class="tinput" id="inFrameName">
       <span class="flabel">Color</span><div class="swatches" role="radiogroup" aria-label="Frame color">${FRAME_COLS.map(c=>`<label><input type="radio" name="inFrameCol" value="${c}" ${fi.color===c?'checked':''}><span style="background:${c}"></span></label>`).join('')}</div>`}
       <span class="flabel">Blocks in this frame <span>(${g.members.length})</span></span><ul class="fmem">${g.members.map(id=>{const n=nodeById(id);return n?`<li><span>${esc(nodeLines(n).join(' '))}</span><button class="icon-btn" type="button" data-action="frame-rm" data-id="${id}" aria-label="Remove from frame" data-tip="Remove">${ic('i-x')}</button></li>`:''}).join('')}</ul>
-      <p class="insp-note">Drag the frame to move everything in it. To add blocks, select them and pick this frame in their panel, or Shift+drag a box around them and choose Add to frame.</p></div>`;
+      <p class="insp-note">Drag the frame to move everything in it. Drag the dot on its right edge onto a block or another frame to draw an arrow. To add blocks, select them and pick this frame in their panel, or Shift+drag a box around them and choose Add to frame.</p></div>`;
     const sl=$('#inFrameRole');sl.addEventListener('change',()=>{pushHist();if(sl.value)g.roleId=sl.value;else{delete g.roleId;g.name=g.name||fi.name;g.color=g.color||fi.color}saveCN();drawArch();drawInspector()});
     const ni=$('#inFrameName');if(ni){ni.value=g.name||'';ni.addEventListener('focus',()=>pushHist(),{once:true});ni.addEventListener('input',()=>{g.name=ni.value;saveCN();drawArch()})}
     $$('input[name=inFrameCol]',box).forEach(r=>r.addEventListener('change',()=>{pushHist();g.color=r.value;saveCN();drawArch()}));return}
@@ -2172,9 +2178,9 @@ function drawInspector(){
     const fs=$('#inFrame');fs.addEventListener('change',()=>{if(fs.value==='__new')return makeFrame([n.id]);pushHist();setNodeGroup([n.id],fs.value);saveCN();drawArch()});
     const ta=$('#inLabel');ta.value=n.label||'';ta.addEventListener('focus',()=>pushHist(),{once:true});ta.addEventListener('input',()=>{n.label=ta.value;saveCN();drawArch()});
     $$('input[name=inKind]',box).forEach(r=>r.addEventListener('change',()=>{pushHist();n.kind=r.value;saveCN();drawArch()}));return}
-  if(s&&s.type==='edge'){const e=A.edges.find(x=>x.id===s.id);if(!e){ae.sel=null;return drawInspector()}const a=nodeById(e.from),b=nodeById(e.to);
+  if(s&&s.type==='edge'){const e=A.edges.find(x=>x.id===s.id);if(!e){ae.sel=null;return drawInspector()}
     box.innerHTML=`<div class="panel-head"><h2>Connection</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Delete connection" data-tip="Delete">${ic('i-trash')}</button></div><div class="insp-body">
-      <p class="insp-path"><b>${esc((a?.label||'').split('\n')[0])}</b>${e.both?'<span aria-label="both ways">↔</span>':ic('i-arrow')}<b>${esc((b?.label||'').split('\n')[0])}</b></p>
+      <p class="insp-path"><b>${esc(endName(e.from))}</b>${e.both?'<span aria-label="both ways">↔</span>':ic('i-arrow')}<b>${esc(endName(e.to))}</b></p>
       <label class="flabel" for="inEdge">Label <span>(optional)</span></label><input class="tinput" id="inEdge" placeholder="${isFlow()?'Yes, No, after 5 min…':'heat, data, contact face…'}">${isFlow()?`<div class="edge-quick">${['Yes','No'].map(l=>`<button class="btn btn-secondary" type="button" data-action="arch-elabel" data-l="${l}">${l}</button>`).join('')}</div>`:''}
       <span class="flabel" style="margin-top:12px">Arrowheads</span><div class="seg wide" role="group" aria-label="Arrowheads"><button type="button" data-action="arch-both" data-v="0" aria-pressed="${!e.both}">One way</button><button type="button" data-action="arch-both" data-v="1" aria-pressed="${!!e.both}">Both ways</button></div>
       ${e.both?'':`<button class="btn btn-secondary" type="button" data-action="arch-rev" style="width:100%;margin-top:12px">${ic('i-sort')}Reverse direction</button>`}
@@ -2182,7 +2188,7 @@ function drawInspector(){
       ${e.pts&&e.pts.length?`<button class="btn btn-secondary" type="button" data-action="arch-unbend" style="width:100%">${ic('i-reset')}Reset path (${e.pts.length} bend point${e.pts.length===1?'':'s'})</button>`:''}</div>`;
     const ip=$('#inEdge');ip.value=e.label||'';ip.addEventListener('focus',()=>pushHist(),{once:true});ip.addEventListener('input',()=>{e.label=ip.value;saveCN();drawArch()});return}
   box.innerHTML=`<div class="panel-head"><h2>Diagram</h2><span class="cell-muted">${A.nodes.length} blocks · ${A.edges.length} links</span></div><div class="insp-body">
-    <ul class="howto"><li><b>Add a block</b> with the buttons above, or double‑click the canvas.</li><li><b>Connect</b> by dragging a block’s blue dot onto another block.${isFlow()?' Label a decision’s arrows Yes or No.':''}</li><li><b>Edit</b> by selecting a block or connection; its settings appear here.</li><li><b>Move</b> blocks by dragging; drag empty space to pan, scroll to zoom.</li><li><b>Select several</b> by holding Shift and dragging a box around them, then drag any of them to move the group.</li><li><b>Delete</b> with the Delete key; undo with ${isMac?'⌘':'Ctrl'}+Z.</li></ul>
+    <ul class="howto"><li><b>Add a block</b> with the buttons above, or double‑click the canvas.</li><li><b>Connect</b> by dragging a block’s blue dot onto another block or a frame. Frames have a dot on their right edge too.${isFlow()?' Label a decision’s arrows Yes or No.':''}</li><li><b>Edit</b> by selecting a block or connection; its settings appear here.</li><li><b>Move</b> blocks by dragging; drag empty space to pan, scroll to zoom.</li><li><b>Select several</b> by holding Shift and dragging a box around them, then drag any of them to move the group.</li><li><b>Delete</b> with the Delete key; undo with ${isMac?'⌘':'Ctrl'}+Z.</li></ul>
     <span class="flabel">Block types</span><div class="legend-k">${kindsNow().map(k=>`<span><span class="kind-sw ${k[0]}"></span>${k[1]}</span>`).join('')}</div></div>`;
 }
 function makeFrame(ids){pushHist();setNodeGroup(ids,null);const used=groupsOf().map(g=>frameInfo(g).color);const g={id:uid('g'),name:'New subsystem',color:FRAME_COLS.find(c=>!used.includes(c))||FRAME_COLS[0],members:ids.slice()};
@@ -2193,9 +2199,9 @@ function addNode(kind,x,y){pushHist();const n={id:uid('n'),label:{system:'System
   if(x==null){const r=$('#archSvg').getBoundingClientRect();const off=archData().nodes.length%5*16;n.x=snapV((r.width/2-ae.view.x)/ae.view.k-70+off);n.y=snapV((r.height/2-ae.view.y)/ae.view.k-22+off)}
   archData().nodes.push(n);ae.sel={type:'node',id:n.id};saveCN();drawArch();drawInspector();const ta=$('#inLabel');if(ta){ta.focus();ta.select()}}
 function delSel(){const s=ae.sel;if(!s)return;const A=archData();pushHist();
-  if(s.type==='frame'){A.groups=(A.groups||[]).filter(g=>g.id!==s.id)}
-  else if(s.type==='node'||s.type==='multi'){const ids=new Set(s.type==='multi'?s.ids:[s.id]);A.nodes=A.nodes.filter(n=>!ids.has(n.id));A.edges=A.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to));if(A.groups){A.groups.forEach(g=>g.members=g.members.filter(m=>!ids.has(m)));A.groups=A.groups.filter(g=>g.members.length)}}else A.edges=A.edges.filter(e=>e.id!==s.id);
-  ae.sel=null;saveCN();drawArch();drawInspector();toast(s.type==='frame'?'Frame removed; its blocks stay':s.type==='multi'?`${s.ids.length} blocks deleted`:s.type==='node'?'Block deleted':'Connection deleted','info',{label:'Undo',run:()=>undoArch(false)})}
+  if(s.type==='frame'){A.groups=(A.groups||[]).filter(g=>g.id!==s.id);pruneFrames(A)}
+  else if(s.type==='node'||s.type==='multi'){const ids=new Set(s.type==='multi'?s.ids:[s.id]);A.nodes=A.nodes.filter(n=>!ids.has(n.id));A.edges=A.edges.filter(e=>!ids.has(e.from)&&!ids.has(e.to));if(A.groups)A.groups.forEach(g=>g.members=g.members.filter(m=>!ids.has(m)));pruneFrames(A)}else A.edges=A.edges.filter(e=>e.id!==s.id);
+  ae.sel=null;saveCN();drawArch();drawInspector();toast(s.type==='frame'?'Frame removed; its blocks stay (its arrows were deleted)':s.type==='multi'?`${s.ids.length} blocks deleted`:s.type==='node'?'Block deleted':'Connection deleted','info',{label:'Undo',run:()=>undoArch(false)})}
 function fitArch(){const A=archData();const svg=$('#archSvg');if(!svg)return;const r=svg.getBoundingClientRect();if(!A.nodes.length){ae.view={x:40,y:40,k:1};drawArch();return}
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;A.nodes.forEach(n=>{const {w,h}=nodeSize(n);x0=Math.min(x0,n.x);y0=Math.min(y0,n.y);x1=Math.max(x1,n.x+w);y1=Math.max(y1,n.y+h)});(A.groups||[]).forEach(g=>{const F=frameBox(g);if(F){x0=Math.min(x0,F.x);y0=Math.min(y0,F.y);x1=Math.max(x1,F.x+F.w);y1=Math.max(y1,F.y+F.h)}});
   const k=Math.max(.3,Math.min(1.4,Math.min((r.width-60)/(x1-x0),(r.height-60)/(y1-y0))));ae.view={k,x:(r.width-(x1-x0)*k)/2-x0*k,y:(r.height-(y1-y0)*k)/2-y0*k};drawArch()}
@@ -2220,7 +2226,7 @@ function initArch(){
     if(d.mode==='move'){const n=nodeById(d.id);const nx=snapV(p.x-d.ox),ny=snapV(p.y-d.oy);if(nx!==n.x||ny!==n.y){n.x=nx;n.y=ny;d.moved=true;drawArch()}}
     else if(d.mode==='link'){ae.temp.x=p.x;ae.temp.y=p.y;drawArch()}
     else if(d.mode==='bend'){if(!d.moved&&Math.hypot(p.x-d.sx,p.y-d.sy)*ae.view.k<5)return;
-      if(!d.moved){const e=d.e;const a=nodeById(e.from),b=nodeById(e.to);const pts=e.pts||[];const seq=[center(a),...pts.map(q=>[q.x,q.y]),center(b)];
+      if(!d.moved){const e=d.e;const a=endOf(e.from),b=endOf(e.to);const pts=e.pts||[];const seq=[center(a),...pts.map(q=>[q.x,q.y]),center(b)];
         let best=0,bc=1e18;for(let i=0;i<seq.length-1;i++){const [x0,y0]=seq[i],[x1,y1]=seq[i+1];const c=Math.hypot(d.sx-x0,d.sy-y0)+Math.hypot(x1-d.sx,y1-d.sy)-Math.hypot(x1-x0,y1-y0);if(c<bc){bc=c;best=i}}
         e.pts=pts.slice();e.pts.splice(best,0,{x:snapV(p.x),y:snapV(p.y)});d.mode='wp';d.i=best;d.moved=true}
       drawArch()}
@@ -2233,8 +2239,10 @@ function initArch(){
     if(d.mode==='marq'){const m=ae.marq;ae.marq=null;const x0=Math.min(m.x0,m.x1),x1=Math.max(m.x0,m.x1),y0=Math.min(m.y0,m.y1),y1=Math.max(m.y0,m.y1);
       const ids=archData().nodes.filter(n=>{const B=box(n);return B.x<x1&&B.x+B.w>x0&&B.y<y1&&B.y+B.h>y0}).map(n=>n.id);
       ae.sel=ids.length>1?{type:'multi',ids}:ids.length?{type:'node',id:ids[0]}:null;drawArch();drawInspector()}
-    if(d.mode==='link'){ae.temp=null;const el=document.elementFromPoint(ev.clientX,ev.clientY);const tn=el&&el.closest&&el.closest('[data-node]');
-      if(tn&&tn.dataset.node!==d.from){const A=archData();const rev=A.edges.find(e=>e.from===tn.dataset.node&&e.to===d.from&&!e.both);if(A.edges.some(e=>e.from===d.from&&e.to===tn.dataset.node))toast('Those blocks are already connected','info');else if(rev){pushHist();rev.both=true;ae.sel={type:'edge',id:rev.id};saveCN();drawInspector();toast('Made that arrow two-way','success',{label:'Undo',run:()=>undoArch(false)})}else{pushHist();const e={id:uid('e'),from:d.from,to:tn.dataset.node,label:''};A.edges.push(e);ae.sel={type:'edge',id:e.id};saveCN();drawInspector()}}
+    if(d.mode==='link'){ae.temp=null;const el=document.elementFromPoint(ev.clientX,ev.clientY);const tn=el&&el.closest&&(el.closest('[data-node]')||el.closest('[data-group]'));const to=tn&&(tn.dataset.node||tn.dataset.group);
+      const inside=(f,n)=>{const g=groupsOf().find(x=>x.id===f);return g&&g.members.includes(n)};
+      if(to&&to!==d.from&&(inside(d.from,to)||inside(to,d.from)))toast('A frame can’t connect to a block inside it','info');
+      else if(to&&to!==d.from){const A=archData();const rev=A.edges.find(e=>e.from===to&&e.to===d.from&&!e.both);if(A.edges.some(e=>e.from===d.from&&e.to===to))toast('Those are already connected','info');else if(rev){pushHist();rev.both=true;ae.sel={type:'edge',id:rev.id};saveCN();drawInspector();toast('Made that arrow two-way','success',{label:'Undo',run:()=>undoArch(false)})}else{pushHist();const e={id:uid('e'),from:d.from,to,label:''};A.edges.push(e);ae.sel={type:'edge',id:e.id};saveCN();drawInspector()}}
       drawArch()}};
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
   svg.addEventListener('dblclick',ev=>{const t=ev.target;const wp=t.closest('[data-wp]'),ed0=t.closest('[data-edge]');if(wp&&ed0){const e=archData().edges.find(x=>x.id===ed0.dataset.edge);if(e&&e.pts){pushHist();e.pts.splice(+wp.dataset.wp,1);if(!e.pts.length)delete e.pts;saveCN();drawArch();drawInspector()}return}if(t.closest('[data-node]')){const ta=$('#inLabel');if(ta){ta.focus();ta.select()}return}if(t.closest('[data-edge]')){$('#inEdge')?.focus();return}const p=worldPt(ev);addNode(isFlow()?'action':'component',snapV(p.x-65),snapV(p.y-22))});
@@ -2378,8 +2386,10 @@ function mergeDocs(L,R){
   const nodes=list('nodes',L.arch.nodes,R.arch.nodes);const ids=new Set(nodes.map(n=>n.id));
   const LF=L.flow||{nodes:[],edges:[]},RF=R.flow||{nodes:[],edges:[]};const fnodes=list('fnodes',LF.nodes,RF.nodes);const fids=new Set(fnodes.map(n=>n.id));
   const grp=(c,a,b,keep)=>list(c,a||[],b||[]).map(g=>Object.assign({},g,{members:(g.members||[]).filter(m=>keep.has(m))})).filter(g=>g.members.length);
+  const ag=grp('agroups',L.arch.groups,R.arch.groups,ids),fg=grp('fgroups',LF.groups,RF.groups,fids);
+  const aend=new Set([...ids,...ag.map(g=>g.id)]),fend=new Set([...fids,...fg.map(g=>g.id)]);
   const out={version:1,tasks:list('tasks',L.tasks,R.tasks),events:list('events',L.events,R.events),roles:list('roles',L.roles,R.roles,true),
-    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>ids.has(e.from)&&ids.has(e.to)),groups:grp('agroups',L.arch.groups,R.arch.groups,ids)},flow:{nodes:fnodes,edges:list('fedges',LF.edges,RF.edges).filter(e=>fids.has(e.from)&&fids.has(e.to)),groups:grp('fgroups',LF.groups,RF.groups,fids)},stamps:{},deleted:del};
+    members:list('members',L.members,R.members,true),arch:{nodes,edges:list('edges',L.arch.edges,R.arch.edges).filter(e=>aend.has(e.from)&&aend.has(e.to)),groups:ag},flow:{nodes:fnodes,edges:list('fedges',LF.edges,RF.edges).filter(e=>fend.has(e.from)&&fend.has(e.to)),groups:fg},stamps:{},deleted:del};
   for(const k of ['semStart','prefs','feed']){const src=(L.stamps[k]||'')>(R.stamps[k]||'')?L:R;out[k]=src[k];if(src.stamps[k])out.stamps[k]=src.stamps[k]}
   if(!out.feed.file)out.feed=Object.assign({},out.feed,{file:L.feed.file||R.feed.file||''});
   return out;
