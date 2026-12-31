@@ -1917,9 +1917,19 @@ const AES={arch:mkAE(),flow:mkAE()};let ae=AES.arch;
 function pickAE(){ae=isFlow()?AES.flow:AES.arch}
 const archData=()=>isFlow()?(cn.flow||(cn.flow={nodes:[],edges:[]})):(cn.arch||(cn.arch={nodes:[],edges:[]}));
 function setDiagram(d){if(isFlow())cn.flow=d;else cn.arch=d}
-function nodeSize(n){const lines=(n.label||'').split('\n');const tw=Math.max(...lines.map(l=>l.length))*7.3;
-  if(n.kind==='decision'){const w=Math.min(320,Math.max(150,tw*1.45+40));return {w,h:Math.max(80,lines.length*18+50)}}
-  const w=Math.min(n.kind==='action'||n.kind==='fault'?240:260,Math.max(n.kind==='system'?170:130,tw+34));return {w,h:Math.max(44,20+lines.length*18)}}
+const CHW=k=>k==='system'?8.4:k==='subsystem'||k==='start'||k==='decision'||k==='fault'?7.7:7.3;
+const MAXW=k=>k==='decision'?320:k==='action'||k==='fault'?240:260;
+/* Wrap a label to fit its block: explicit line breaks are kept, long lines break at spaces (or mid-word if they must). */
+function nodeLines(n){const cw=CHW(n.kind),k=n.kind;const max=Math.max(8,Math.floor(k==='decision'?(MAXW(k)-40)/1.45/cw:(MAXW(k)-34)/cw));const out=[];
+  (n.label||'Untitled').split('\n').forEach(line=>{let cur='';line.split(/(\s+)/).forEach(tok=>{if(!tok)return;
+      if((cur+tok).length<=max){cur+=tok;return}
+      if(cur.trim())out.push(cur.trimEnd());cur=tok.trimStart();
+      while(cur.length>max){out.push(cur.slice(0,max));cur=cur.slice(max)}});
+    out.push(cur.trimEnd())});
+  return out}
+function nodeSize(n){const lines=nodeLines(n);const cw=CHW(n.kind);const tw=Math.max(...lines.map(l=>l.length))*cw;
+  if(n.kind==='decision'){const w=Math.min(MAXW('decision'),Math.max(150,tw*1.45+40));return {w,h:Math.max(80,lines.length*18*1.45+40)}}
+  const w=Math.min(MAXW(n.kind),Math.max(n.kind==='system'?170:130,tw+34));return {w,h:Math.max(44,20+lines.length*18)}}
 function nodeById(id){return archData().nodes.find(n=>n.id===id)}
 function pushHist(){ae.hist.push(JSON.stringify(archData()));if(ae.hist.length>60)ae.hist.shift();ae.fut=[]}
 function undoArch(redo){const from=redo?ae.fut:ae.hist,to=redo?ae.hist:ae.fut;if(!from.length){toast(redo?'Nothing to redo':'Nothing to undo','info');return}to.push(JSON.stringify(archData()));setDiagram(JSON.parse(from.pop()));ae.sel=null;saveCN();drawArch();drawInspector()}
@@ -2080,7 +2090,7 @@ function drawArch(){
     if(e.label){const [mx,my]=r.mid,w=e.label.length*6.3+14;h+=`<rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="6" class="elbg"/><text x="${mx}" y="${my+4}" text-anchor="middle" class="elt">${esc(e.label)}</text>`}
     h+=`</g>`});
   if(ae.temp){const a=nodeById(ae.temp.from);if(a){const [x1,y1]=clipPt(a,ae.temp.x,ae.temp.y);h+=`<line x1="${x1}" y1="${y1}" x2="${ae.temp.x}" y2="${ae.temp.y}" class="tmp" marker-end="url(#arrSel)"/>`}}
-  A.nodes.forEach(n=>{const {w,h:hh}=nodeSize(n);const sel=ae.sel&&ae.sel.type==='node'&&ae.sel.id===n.id;const lines=(n.label||'Untitled').split('\n');
+  A.nodes.forEach(n=>{const {w,h:hh}=nodeSize(n);const sel=ae.sel&&ae.sel.type==='node'&&ae.sel.id===n.id;const lines=nodeLines(n);
     h+=`<g class="an k-${n.kind} ${sel?'sel':''}" data-node="${n.id}" transform="translate(${n.x} ${n.y})">${n.kind==='decision'?`<polygon points="${w/2},0 ${w},${hh/2} ${w/2},${hh} 0,${hh/2}" class="box" stroke-linejoin="round"/>`:`<rect width="${w}" height="${hh}" rx="${n.kind==='start'||n.kind==='end'?hh/2:n.kind==='system'?14:10}" class="box"/>`}
       <text x="${w/2}" y="${hh/2-(lines.length-1)*9+4.5}" text-anchor="middle" class="lbl">${lines.map((l,i)=>`<tspan x="${w/2}" dy="${i?18:0}">${esc(l)}</tspan>`).join('')}</text>
       <circle cx="${w}" cy="${hh/2}" r="6.5" class="handle" data-handle="${n.id}"><title>Drag to connect</title></circle></g>`});
