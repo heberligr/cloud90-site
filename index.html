@@ -766,6 +766,9 @@ select.tinput{height:38px}
 .an.k-external .lbl{fill:var(--muted)}
 .an.sel .box{stroke:var(--ink);stroke-width:2.25}
 .an.k-system.sel .box{stroke:var(--ink)}
+.wp{fill:var(--surface);stroke:var(--accent);stroke-width:2;cursor:move}
+.wp:hover{fill:var(--accent)}
+.ae.sel .hit{cursor:copy}
 .an .handle{fill:var(--accent);stroke:var(--surface);stroke-width:2;opacity:0;cursor:crosshair;transition:opacity .15s}
 .an:hover .handle,.an.sel .handle{opacity:1}
 .ae .hit{stroke:transparent;stroke-width:14;cursor:pointer;fill:none}
@@ -2026,6 +2029,22 @@ function viewArchitecture(){
 }
 function clipPt(n,tx,ty){const {w,h}=nodeSize(n);const cx=n.x+w/2,cy=n.y+h/2,dx=tx-cx,dy=ty-cy;if(!dx&&!dy)return [cx,cy];if(n.kind==='decision'){const s=1/(Math.abs(dx)/(w/2+3)+Math.abs(dy)/(h/2+3));return [cx+dx*s,cy+dy*s]}const s=Math.min(Math.abs((w/2+3)/(dx||1e-9)),Math.abs((h/2+3)/(dy||1e-9)));return [cx+dx*s,cy+dy*s]}
 function box(n){const {w,h}=nodeSize(n);return {x:n.x,y:n.y,w,h,cx:n.x+w/2,cy:n.y+h/2}}
+/* An arrow with bend points: each end leaves the side of its block that faces the nearest bend point,
+   and right-angle segments join the points in order. */
+function sideToward(n,pt){const B=box(n);const gx=pt.x<B.x?B.x-pt.x:pt.x>B.x+B.w?pt.x-B.x-B.w:0,gy=pt.y<B.y?B.y-pt.y:pt.y>B.y+B.h?pt.y-B.y-B.h:0;
+  if(!gx&&!gy){const dx=pt.x-B.cx,dy=pt.y-B.cy;return Math.abs(dx)/B.w>=Math.abs(dy)/B.h?(dx>0?'r':'l'):(dy>0?'b':'t')}
+  return gx>=gy?(pt.x>B.cx?'r':'l'):(pt.y>B.cy?'b':'t')}
+function portAt(n,sd,pt){const B=box(n);const c=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));const dia=n.kind==='decision';
+  if(sd==='l'||sd==='r')return {x:sd==='l'?B.x:B.x+B.w,y:dia?B.cy:c(pt.y,B.y+8,B.y+B.h-8)};
+  return {x:dia?B.cx:c(pt.x,B.x+8,B.x+B.w-8),y:sd==='t'?B.y:B.y+B.h}}
+function manualRoute(a,b,pts){
+  const sa=sideToward(a,pts[0]),sb=sideToward(b,pts[pts.length-1]);const S=portAt(a,sa,pts[0]),T=portAt(b,sb,pts[pts.length-1]);
+  const hz=x=>x==='l'||x==='r';let d=`M${S.x} ${S.y}`,cur={x:S.x,y:S.y},h=hz(sa);
+  const leg=(to,firstH)=>{if(firstH){if(to.x!==cur.x)d+=`H${to.x}`;if(to.y!==cur.y)d+=`V${to.y}`}else{if(to.y!==cur.y)d+=`V${to.y}`;if(to.x!==cur.x)d+=`H${to.x}`}cur={x:to.x,y:to.y}};
+  pts.forEach(p=>leg(p,h));
+  const end={x:T.x+(sb==='l'?-1:sb==='r'?1:0),y:T.y+(sb==='t'?-1:sb==='b'?1:0)};
+  leg(end,!hz(sb));
+  const m=pts[Math.floor((pts.length-1)/2)];return {d,mid:[m.x,m.y]}}
 /* Elbow routing: each arrow leaves the side of its block that faces the other block,
    and arrows sharing a side are spread along it so they stay apart. */
 function routeAll(A){
@@ -2036,7 +2055,7 @@ function routeAll(A){
   const pref=(P,Q)=>{const gx=Math.max(Q.x-(P.x+P.w),P.x-(Q.x+Q.w)),gy=Math.max(Q.y-(P.y+P.h),P.y-(Q.y+Q.h));if(gx<=6&&gy<=6)return null;
     const h=Q.cx>P.cx?'r':'l',v=Q.cy>P.cy?'b':'t';return gx>=gy?[h,v]:[v,h]};
   const addPort=(n,sd,id,end,o)=>{const k=n.id+sd;if(!ports.has(k))ports.set(k,[]);ports.get(k).push({id,end,o})};
-  A.edges.forEach(e=>{const a=byId.get(e.from),b=byId.get(e.to);if(!a||!b)return;const P=box(a),Q=box(b);const pr=pref(P,Q);
+  A.edges.forEach(e=>{const a=byId.get(e.from),b=byId.get(e.to);if(!a||!b)return;if(e.pts&&e.pts.length){out.set(e.id,manualRoute(a,b,e.pts));return}const P=box(a),Q=box(b);const pr=pref(P,Q);
     if(!pr){const [x1,y1]=clipPt(a,Q.cx,Q.cy),[x2,y2]=clipPt(b,P.cx,P.cy);out.set(e.id,{d:`M${x1} ${y1}L${x2} ${y2}`,mid:[(x1+x2)/2,(y1+y2)/2]});return}
     let sa=pr[0];
     // a diamond uses each corner once where it can
@@ -2088,6 +2107,7 @@ function drawArch(){
   const RT=routeAll(A);
   A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
     h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"/>`;
+    if(sel&&e.pts)e.pts.forEach((q,i)=>{h+=`<circle cx="${q.x}" cy="${q.y}" r="6" class="wp" data-wp="${i}"><title>Drag to move · double-click to remove</title></circle>`});
     if(e.label){const [mx,my]=r.mid,w=e.label.length*6.3+14;h+=`<rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="6" class="elbg"/><text x="${mx}" y="${my+4}" text-anchor="middle" class="elt">${esc(e.label)}</text>`}
     h+=`</g>`});
   if(ae.temp){const a=nodeById(ae.temp.from);if(a){const [x1,y1]=clipPt(a,ae.temp.x,ae.temp.y);h+=`<line x1="${x1}" y1="${y1}" x2="${ae.temp.x}" y2="${ae.temp.y}" class="tmp" marker-end="url(#arrSel)"/>`}}
@@ -2117,7 +2137,9 @@ function drawInspector(){
     box.innerHTML=`<div class="panel-head"><h2>Connection</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Delete connection" data-tip="Delete">${ic('i-trash')}</button></div><div class="insp-body">
       <p class="insp-path"><b>${esc((a?.label||'').split('\n')[0])}</b>${ic('i-arrow')}<b>${esc((b?.label||'').split('\n')[0])}</b></p>
       <label class="flabel" for="inEdge">Label <span>(optional)</span></label><input class="tinput" id="inEdge" placeholder="${isFlow()?'Yes, No, after 5 min…':'heat, data, contact face…'}">${isFlow()?`<div class="edge-quick">${['Yes','No'].map(l=>`<button class="btn btn-secondary" type="button" data-action="arch-elabel" data-l="${l}">${l}</button>`).join('')}</div>`:''}
-      <button class="btn btn-secondary" type="button" data-action="arch-rev" style="width:100%;margin-top:12px">${ic('i-sort')}Reverse direction</button></div>`;
+      <button class="btn btn-secondary" type="button" data-action="arch-rev" style="width:100%;margin-top:12px">${ic('i-sort')}Reverse direction</button>
+      <p class="insp-note">Drag the arrow to add a bend point it must pass through. Drag a point to move it; double‑click it to remove.</p>
+      ${e.pts&&e.pts.length?`<button class="btn btn-secondary" type="button" data-action="arch-unbend" style="width:100%">${ic('i-reset')}Reset path (${e.pts.length} bend point${e.pts.length===1?'':'s'})</button>`:''}</div>`;
     const ip=$('#inEdge');ip.value=e.label||'';ip.addEventListener('focus',()=>pushHist(),{once:true});ip.addEventListener('input',()=>{e.label=ip.value;saveCN();drawArch()});return}
   box.innerHTML=`<div class="panel-head"><h2>Diagram</h2><span class="cell-muted">${A.nodes.length} blocks · ${A.edges.length} links</span></div><div class="insp-body">
     <ul class="howto"><li><b>Add a block</b> with the buttons above, or double‑click the canvas.</li><li><b>Connect</b> by dragging a block’s blue dot onto another block.${isFlow()?' Label a decision’s arrows Yes or No.':''}</li><li><b>Edit</b> by selecting a block or connection; its settings appear here.</li><li><b>Move</b> blocks by dragging; drag empty space to pan, scroll to zoom.</li><li><b>Select several</b> by holding Shift and dragging a box around them, then drag any of them to move the group.</li><li><b>Delete</b> with the Delete key; undo with ${isMac?'⌘':'Ctrl'}+Z.</li></ul>
@@ -2139,19 +2161,28 @@ function initArch(){
   const svg=$('#archSvg');if(!svg)return;pickAE();drawArch();drawInspector();if(archData().nodes.length&&!ae.fitted){ae.fitted=true;requestAnimationFrame(fitArch)}
   svg.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;const t=ev.target;const hd=t.closest('[data-handle]'),nd=t.closest('[data-node]'),ed=t.closest('[data-edge]');const p=worldPt(ev);svg.focus({preventScroll:true});
     if(hd){ae.drag={mode:'link',from:hd.dataset.handle};ae.temp={from:hd.dataset.handle,x:p.x,y:p.y};svg.setPointerCapture(ev.pointerId);drawArch();return}
-    if(nd&&ae.sel&&ae.sel.type==='multi'&&ae.sel.ids.includes(nd.dataset.node)){ae.drag={mode:'group',sx:p.x,sy:p.y,start:ae.sel.ids.map(id=>{const n=nodeById(id);return [n,n.x,n.y]}),before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);return}
+    if(nd&&ae.sel&&ae.sel.type==='multi'&&ae.sel.ids.includes(nd.dataset.node)){const ids=ae.sel.ids;ae.drag={mode:'group',sx:p.x,sy:p.y,start:[...ids.map(id=>{const n=nodeById(id);return [n,n.x,n.y]}),...archData().edges.filter(e=>e.pts&&ids.includes(e.from)&&ids.includes(e.to)).flatMap(e=>e.pts.map(q=>[q,q.x,q.y]))],before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);return}
     if(nd){const n=nodeById(nd.dataset.node);ae.sel={type:'node',id:n.id};ae.drag={mode:'move',id:n.id,ox:p.x-n.x,oy:p.y-n.y,before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);drawArch();drawInspector();return}
-    if(ed){ae.sel={type:'edge',id:ed.dataset.edge};drawArch();drawInspector();return}
+    const wp=t.closest('[data-wp]');
+    if(wp&&ed){const e=archData().edges.find(x=>x.id===ed.dataset.edge);ae.drag={mode:'wp',e,i:+wp.dataset.wp,before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);return}
+    if(ed){const e=archData().edges.find(x=>x.id===ed.dataset.edge);const was=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;ae.sel={type:'edge',id:e.id};
+      ae.drag={mode:'bend',e,sx:p.x,sy:p.y,sel:was,before:JSON.stringify(archData()),moved:false};svg.setPointerCapture(ev.pointerId);drawArch();drawInspector();return}
     if(ev.shiftKey){ae.sel=null;ae.drag={mode:'marq'};ae.marq={x0:p.x,y0:p.y,x1:p.x,y1:p.y};svg.setPointerCapture(ev.pointerId);drawArch();drawInspector();return}
     ae.sel=null;ae.drag={mode:'pan',sx:ev.clientX,sy:ev.clientY,vx:ae.view.x,vy:ae.view.y};svg.setPointerCapture(ev.pointerId);svg.classList.add('panning');drawArch();drawInspector()});
   svg.addEventListener('pointermove',ev=>{const d=ae.drag;if(!d)return;const p=worldPt(ev);
     if(d.mode==='move'){const n=nodeById(d.id);const nx=snapV(p.x-d.ox),ny=snapV(p.y-d.oy);if(nx!==n.x||ny!==n.y){n.x=nx;n.y=ny;d.moved=true;drawArch()}}
     else if(d.mode==='link'){ae.temp.x=p.x;ae.temp.y=p.y;drawArch()}
+    else if(d.mode==='bend'){if(!d.moved&&Math.hypot(p.x-d.sx,p.y-d.sy)*ae.view.k<5)return;
+      if(!d.moved){const e=d.e;const a=nodeById(e.from),b=nodeById(e.to);const pts=e.pts||[];const seq=[center(a),...pts.map(q=>[q.x,q.y]),center(b)];
+        let best=0,bc=1e18;for(let i=0;i<seq.length-1;i++){const [x0,y0]=seq[i],[x1,y1]=seq[i+1];const c=Math.hypot(d.sx-x0,d.sy-y0)+Math.hypot(x1-d.sx,y1-d.sy)-Math.hypot(x1-x0,y1-y0);if(c<bc){bc=c;best=i}}
+        e.pts=pts.slice();e.pts.splice(best,0,{x:snapV(p.x),y:snapV(p.y)});d.mode='wp';d.i=best;d.moved=true}
+      drawArch()}
+    else if(d.mode==='wp'){const q=d.e.pts[d.i];const nx=snapV(p.x),ny=snapV(p.y);if(q.x!==nx||q.y!==ny){q.x=nx;q.y=ny;d.moved=true;drawArch()}}
     else if(d.mode==='marq'){ae.marq.x1=p.x;ae.marq.y1=p.y;drawArch()}
     else if(d.mode==='group'){const dx=snapV(p.x-d.sx),dy=snapV(p.y-d.sy);d.start.forEach(([n,x,y])=>{n.x=x+dx;n.y=y+dy});if(dx||dy)d.moved=true;drawArch()}
     else if(d.mode==='pan'){ae.view.x=d.vx+ev.clientX-d.sx;ae.view.y=d.vy+ev.clientY-d.sy;$('#archVp').setAttribute('transform',`translate(${ae.view.x} ${ae.view.y}) scale(${ae.view.k})`)}});
   const end=ev=>{const d=ae.drag;if(!d)return;ae.drag=null;svg.classList.remove('panning');
-    if((d.mode==='move'||d.mode==='group')&&d.moved){ae.hist.push(d.before);ae.fut=[];saveCN()}
+    if((d.mode==='move'||d.mode==='group'||d.mode==='wp')&&d.moved){ae.hist.push(d.before);ae.fut=[];saveCN();if(d.mode==='wp')drawInspector()}
     if(d.mode==='marq'){const m=ae.marq;ae.marq=null;const x0=Math.min(m.x0,m.x1),x1=Math.max(m.x0,m.x1),y0=Math.min(m.y0,m.y1),y1=Math.max(m.y0,m.y1);
       const ids=archData().nodes.filter(n=>{const B=box(n);return B.x<x1&&B.x+B.w>x0&&B.y<y1&&B.y+B.h>y0}).map(n=>n.id);
       ae.sel=ids.length>1?{type:'multi',ids}:ids.length?{type:'node',id:ids[0]}:null;drawArch();drawInspector()}
@@ -2159,7 +2190,7 @@ function initArch(){
       if(tn&&tn.dataset.node!==d.from){const A=archData();if(A.edges.some(e=>e.from===d.from&&e.to===tn.dataset.node))toast('Those blocks are already connected','info');else{pushHist();const e={id:uid('e'),from:d.from,to:tn.dataset.node,label:''};A.edges.push(e);ae.sel={type:'edge',id:e.id};saveCN();drawInspector()}}
       drawArch()}};
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
-  svg.addEventListener('dblclick',ev=>{const t=ev.target;if(t.closest('[data-node]')){const ta=$('#inLabel');if(ta){ta.focus();ta.select()}return}if(t.closest('[data-edge]')){$('#inEdge')?.focus();return}const p=worldPt(ev);addNode(isFlow()?'action':'component',snapV(p.x-65),snapV(p.y-22))});
+  svg.addEventListener('dblclick',ev=>{const t=ev.target;const wp=t.closest('[data-wp]'),ed0=t.closest('[data-edge]');if(wp&&ed0){const e=archData().edges.find(x=>x.id===ed0.dataset.edge);if(e&&e.pts){pushHist();e.pts.splice(+wp.dataset.wp,1);if(!e.pts.length)delete e.pts;saveCN();drawArch();drawInspector()}return}if(t.closest('[data-node]')){const ta=$('#inLabel');if(ta){ta.focus();ta.select()}return}if(t.closest('[data-edge]')){$('#inEdge')?.focus();return}const p=worldPt(ev);addNode(isFlow()?'action':'component',snapV(p.x-65),snapV(p.y-22))});
   svg.addEventListener('wheel',ev=>{ev.preventDefault();const r=svg.getBoundingClientRect();zoomAt(Math.exp(-ev.deltaY*0.0015),ev.clientX-r.left,ev.clientY-r.top)},{passive:false});
 }
 document.addEventListener('keydown',ev=>{
@@ -3023,7 +3054,8 @@ document.addEventListener('click',e=>{
     case 'arch-add':addNode(a.dataset.kind);break;
     case 'arch-del':delSel();break;
     case 'arch-dup':{const n=nodeById(ae.sel&&ae.sel.id);if(!n)break;pushHist();const c=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});archData().nodes.push(c);ae.sel={type:'node',id:c.id};saveCN();drawArch();drawInspector();break}
-    case 'arch-rev':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;pushHist();[ed.from,ed.to]=[ed.to,ed.from];saveCN();drawArch();drawInspector();break}
+    case 'arch-unbend':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed||!ed.pts)break;pushHist();delete ed.pts;saveCN();drawArch();drawInspector();break}
+    case 'arch-rev':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;pushHist();[ed.from,ed.to]=[ed.to,ed.from];if(ed.pts)ed.pts.reverse();saveCN();drawArch();drawInspector();break}
     case 'arch-undo':undoArch(false);break;
     case 'arch-redo':undoArch(true);break;
     case 'arch-zoom':{const r=$('#archSvg').getBoundingClientRect();zoomAt(+a.dataset.z>0?1.2:1/1.2,r.width/2,r.height/2);break}
