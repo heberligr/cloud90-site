@@ -745,6 +745,8 @@ select.tinput{height:38px}
 .kind-sw.system{background:var(--accent);border-color:var(--accent)}
 .kind-sw.subsystem{background:var(--accent-soft);border-color:var(--accent)}
 .kind-sw.external{border-style:dashed;background:var(--surface-2)}
+.kind-sw.mech{background:var(--surface-3);border-color:var(--ink-2)}
+.kind-sw.emech{background:color-mix(in srgb,#1D9E75 16%,transparent);border-color:#1D9E75}
 .arch-wrap{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px}
 .arch-canvas{position:relative;height:calc(100vh - 340px);min-height:520px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--sh-sm)}
 #archSvg{width:100%;height:100%;display:block;touch-action:none;cursor:default;outline:none;user-select:none;-webkit-user-select:none}
@@ -758,6 +760,9 @@ select.tinput{height:38px}
 .an.k-subsystem .box{fill:var(--accent-soft);stroke:var(--accent);stroke-width:1.75}
 .an.k-subsystem .lbl{font-weight:600;fill:var(--accent-text)}
 .an.k-external .box{fill:var(--surface-2);stroke-dasharray:5 4}
+.an.k-mech .box{fill:var(--surface-3);stroke:var(--ink-2);stroke-opacity:.55;stroke-width:1.75}
+.an.k-emech .box{fill:color-mix(in srgb,#1D9E75 13%,var(--surface));stroke:#1D9E75;stroke-width:1.75}
+.an.k-emech .lbl{fill:var(--ink)}
 .an.k-external .lbl{fill:var(--muted)}
 .an.sel .box{stroke:var(--ink);stroke-width:2.25}
 .an.k-system.sel .box{stroke:var(--ink)}
@@ -1904,7 +1909,7 @@ function roleModal(r){
 }
 
 /* ---------- Architecture (flowchart editor) ---------- */
-const AKINDS=[['system','System'],['subsystem','Subsystem'],['component','Component'],['external','External']];
+const AKINDS=[['system','System'],['subsystem','Subsystem'],['component','Component'],['mech','Mechanical component'],['emech','Electro‑mechanical component'],['external','External']];
 const isFlow=()=>route.view==='interactions';
 const kindsNow=()=>isFlow()?FKINDS:AKINDS;
 const mkAE=()=>({sel:null,view:{x:40,y:40,k:1},drag:null,temp:null,snap:true,hist:[],fut:[],editing:false});
@@ -1988,7 +1993,7 @@ function viewArchitecture(){
   <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">${F?'Interaction flow':'System architecture'}</h1><p class="sub">${F?'What happens at each event: decisions, actions and fault paths. Double‑click the canvas to add a step; drag a block’s dot onto another to connect them.':'Map Cloud Ninety’s subsystems and interfaces. Double‑click the canvas to add a block; drag a block’s dot onto another to connect them.'}</p></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-secondary" type="button" data-action="arch-template">${ic('i-doc')}Load template</button><button class="btn btn-ghost" type="button" data-action="arch-clear">${ic('i-trash')}Clear</button></div></header>
   <div class="arch-tools" role="toolbar" aria-label="Diagram tools">
-    <span class="at-label">Add</span>${KINDS.map(k=>`<button class="btn btn-secondary at-kind" type="button" data-action="arch-add" data-kind="${k[0]}"><span class="kind-sw ${k[0]}"></span>${k[1]}</button>`).join('')}
+    <span class="at-label">Add</span>${KINDS.map(k=>`<button class="btn btn-secondary at-kind" type="button" data-action="arch-add" data-kind="${k[0]}"><span class="kind-sw ${k[0]}"></span>${k[1].replace(/ component$/,'')}</button>`).join('')}
     <span class="spacer"></span>
     <button class="icon-btn" type="button" data-action="arch-undo" aria-label="Undo" data-tip="Undo">${ic('i-reset')}</button>
     <button class="icon-btn" type="button" data-action="arch-redo" aria-label="Redo" data-tip="Redo">${ic('i-reset','flip')}</button>
@@ -2010,18 +2015,67 @@ function viewArchitecture(){
 }
 function clipPt(n,tx,ty){const {w,h}=nodeSize(n);const cx=n.x+w/2,cy=n.y+h/2,dx=tx-cx,dy=ty-cy;if(!dx&&!dy)return [cx,cy];if(n.kind==='decision'){const s=1/(Math.abs(dx)/(w/2+3)+Math.abs(dy)/(h/2+3));return [cx+dx*s,cy+dy*s]}const s=Math.min(Math.abs((w/2+3)/(dx||1e-9)),Math.abs((h/2+3)/(dy||1e-9)));return [cx+dx*s,cy+dy*s]}
 function box(n){const {w,h}=nodeSize(n);return {x:n.x,y:n.y,w,h,cx:n.x+w/2,cy:n.y+h/2}}
-function routeEdge(a,b,A){const P=box(a),Q=box(b);const ox=P.x<Q.x+Q.w&&Q.x<P.x+P.w;const gap=Q.y>P.y?Q.y-(P.y+P.h):P.y-(Q.y+Q.h);
-  if(ox&&gap>20&&Math.abs(P.cx-Q.cx)>12){const lo=Math.min(P.y,Q.y),hi=Math.max(P.y+P.h,Q.y+Q.h),l=Math.min(P.x,Q.x),rr=Math.max(P.x+P.w,Q.x+Q.w);
-    const btw=A.nodes.filter(n=>n!==a&&n!==b).map(box).filter(n=>n.y<hi&&n.y+n.h>lo&&n.x<rr&&n.x+n.w>l);
-    if(Q.cy>P.cy){const tx=Math.min(P.x,Q.x,...btw.map(n=>n.x))-18;return {d:`M${P.x} ${P.cy}H${tx}V${Q.cy}H${Q.x-1}`,mid:[tx,(P.cy+Q.cy)/2]}}
-    const tx=Math.max(P.x+P.w,Q.x+Q.w,...btw.map(n=>n.x+n.w))+18;return {d:`M${P.x+P.w} ${P.cy}H${tx}V${Q.cy}H${Q.x+Q.w+1}`,mid:[tx,(P.cy+Q.cy)/2]}}
-  const [x1,y1]=clipPt(a,Q.cx,Q.cy),[x2,y2]=clipPt(b,P.cx,P.cy);return {d:`M${x1} ${y1}L${x2} ${y2}`,mid:[(x1+x2)/2,(y1+y2)/2]}}
+/* Elbow routing: each arrow leaves the side of its block that faces the other block,
+   and arrows sharing a side are spread along it so they stay apart. */
+function routeAll(A){
+  const byId=new Map(A.nodes.map(n=>[n.id,n]));const ports=new Map(),info=new Map(),out=new Map(),used=new Map(),lanes=new Map();
+  const boxes=A.nodes.map(n=>[n.id,box(n)]);
+  const hits=(x0,y0,x1,y1,skip)=>boxes.filter(([id,B])=>!skip.includes(id)&&B.x<Math.max(x0,x1)&&B.x+B.w>Math.min(x0,x1)&&B.y<Math.max(y0,y1)&&B.y+B.h>Math.min(y0,y1)).map(x=>x[1]);
+  const opp={l:'r',r:'l',t:'b',b:'t'};
+  const pref=(P,Q)=>{const gx=Math.max(Q.x-(P.x+P.w),P.x-(Q.x+Q.w)),gy=Math.max(Q.y-(P.y+P.h),P.y-(Q.y+Q.h));if(gx<=6&&gy<=6)return null;
+    const h=Q.cx>P.cx?'r':'l',v=Q.cy>P.cy?'b':'t';return gx>=gy?[h,v]:[v,h]};
+  const addPort=(n,sd,id,end,o)=>{const k=n.id+sd;if(!ports.has(k))ports.set(k,[]);ports.get(k).push({id,end,o})};
+  A.edges.forEach(e=>{const a=byId.get(e.from),b=byId.get(e.to);if(!a||!b)return;const P=box(a),Q=box(b);const pr=pref(P,Q);
+    if(!pr){const [x1,y1]=clipPt(a,Q.cx,Q.cy),[x2,y2]=clipPt(b,P.cx,P.cy);out.set(e.id,{d:`M${x1} ${y1}L${x2} ${y2}`,mid:[(x1+x2)/2,(y1+y2)/2]});return}
+    let sa=pr[0];
+    // a diamond uses each corner once where it can
+    if(a.kind==='decision'){const u=used.get(a.id)||new Set();if(u.has(sa)&&!u.has(pr[1]))sa=pr[1];u.add(sa);used.set(a.id,u)}
+    let sb=sa===pr[0]?opp[sa]:(sa==='l'||sa==='r'?(b.y>a.y?'t':'b'):(b.x>a.x?'l':'r'));
+    // anything in the way? go around the outside instead
+    const H=sa==='l'||sa==='r';
+    const blk=H?hits(sa==='r'?P.x+P.w:Q.x+Q.w,Math.min(P.cy,Q.cy)-4,sa==='r'?Q.x:P.x,Math.max(P.cy,Q.cy)+4,[a.id,b.id])
+               :hits(Math.min(P.cx,Q.cx)-4,sa==='b'?P.y+P.h:Q.y+Q.h,Math.max(P.cx,Q.cx)+4,sa==='b'?Q.y:P.y,[a.id,b.id]);
+    if(blk.length){const all=[P,Q,...blk];
+      if(H){const top=Math.min(...all.map(B=>B.y)),bot=Math.max(...all.map(B=>B.y+B.h));const dt=(P.y-top)+(Q.y-top),db=(bot-P.y-P.h)+(bot-Q.y-Q.h);sa=sb=dt<=db?'t':'b';
+        info.set(e.id,{a,b,P,Q,sa,sb,around:sa==='t'?top:bot})}
+      else{const lf=Math.min(...all.map(B=>B.x)),rt=Math.max(...all.map(B=>B.x+B.w));const dl=(P.x-lf)+(Q.x-lf),dr=(rt-P.x-P.w)+(rt-Q.x-Q.w);sa=sb=dl<=dr?'l':'r';
+        info.set(e.id,{a,b,P,Q,sa,sb,around:sa==='l'?lf:rt})}}
+    else info.set(e.id,{a,b,P,Q,sa,sb});
+    const I=info.get(e.id);const ho=x=>x==='l'||x==='r';
+    if(I.around!=null){I.grp='g:'+a.id+I.sa;if(!ports.has(a.id+I.sa)||!ports.get(a.id+I.sa).some(x=>x.id===I.grp))addPort(a,I.sa,I.grp,'a',ho(I.sa)?Q.cy:Q.cx);info.set(I.grp,Object.assign({},I,{ghost:true}))}
+    else addPort(a,I.sa,e.id,'a',ho(I.sa)?Q.cy:Q.cx);
+    addPort(b,I.sb,e.id,'b',ho(I.sb)?P.cy:P.cx)});
+  const pt=new Map();
+  for(const [k,L] of ports){const I0=info.get(L[0].id);const n=L[0].end==='a'?I0.a:I0.b;const sdn=k.slice(n.id.length);const B=box(n);
+    L.sort((x,y)=>x.o-y.o);
+    L.forEach((p,i)=>{let x,y;const f=n.kind==='decision'?.5:(i+1)/(L.length+1);
+      if(sdn==='l'||sdn==='r'){x=sdn==='l'?B.x:B.x+B.w;y=B.y+B.h*f}else{y=sdn==='t'?B.y:B.y+B.h;x=B.x+B.w*f}
+      pt.set(p.id+p.end,{x,y,alone:L.length===1&&n.kind!=='decision'})})}
+  for(const [id,I] of info){if(I.ghost)continue;const s1=pt.get((I.grp||id)+'a'),t1=pt.get(id+'b');let sx=s1.x,sy=s1.y,tx=t1.x,ty=t1.y;const {P,Q}=I;
+    if(I.around!=null){const k=I.sa+Math.round(I.around/40);if(!lanes.has(I.grp)){const n=lanes.get(k)||0;lanes.set(k,n+1);lanes.set(I.grp,n)}const g=18+lanes.get(I.grp)*12;
+      if(I.sa==='l'||I.sa==='r'){const X=I.sa==='l'?I.around-g:I.around+g;tx+=I.sb==='l'?-1:1;out.set(id,{d:`M${sx} ${sy}H${X}V${ty}H${tx}`,mid:[X,(sy+ty)/2]})}
+      else{const Y=I.sa==='t'?I.around-g:I.around+g;ty+=I.sb==='t'?-1:1;out.set(id,{d:`M${sx} ${sy}V${Y}H${tx}V${ty}`,mid:[(sx+tx)/2,Y]})}
+      continue}
+    const Hs=I.sa==='l'||I.sa==='r',Ht=I.sb==='l'||I.sb==='r';
+    if(Hs!==Ht){ // one corner sideways, one up/down: an L
+      if(Hs){tx=tx;ty+=I.sb==='t'?-1:1;out.set(id,{d:`M${sx} ${sy}H${tx}V${ty}`,mid:[(sx+tx)/2,sy]})}
+      else{tx+=I.sb==='l'?-1:1;out.set(id,{d:`M${sx} ${sy}V${ty}H${tx}`,mid:[sx,(sy+ty)/2]})}
+      continue}
+    if(Hs){const lo=Math.max(P.y,Q.y)+8,hi=Math.min(P.y+P.h,Q.y+Q.h)-8;if(s1.alone&&t1.alone&&lo<=hi)sy=ty=(lo+hi)/2;else if(s1.alone&&ty>=P.y+8&&ty<=P.y+P.h-8)sy=ty;else if(t1.alone&&sy>=Q.y+8&&sy<=Q.y+Q.h-8)ty=sy;
+      tx+=I.sb==='l'?-1:1;const mx=Math.round((sx+tx)/2);
+      out.set(id,sy===ty?{d:`M${sx} ${sy}H${tx}`,mid:[(sx+tx)/2,sy]}:{d:`M${sx} ${sy}H${mx}V${ty}H${tx}`,mid:[mx,(sy+ty)/2]})}
+    else{const lo=Math.max(P.x,Q.x)+8,hi=Math.min(P.x+P.w,Q.x+Q.w)-8;if(s1.alone&&t1.alone&&lo<=hi)sx=tx=(lo+hi)/2;else if(s1.alone&&tx>=P.x+8&&tx<=P.x+P.w-8)sx=tx;else if(t1.alone&&sx>=Q.x+8&&sx<=Q.x+Q.w-8)tx=sx;
+      ty+=I.sb==='t'?-1:1;const my=Math.round((sy+ty)/2);
+      out.set(id,sx===tx?{d:`M${sx} ${sy}V${ty}`,mid:[sx,(sy+ty)/2]}:{d:`M${sx} ${sy}V${my}H${tx}V${ty}`,mid:[(sx+tx)/2,my]})}}
+  return out;
+}
 function center(n){const {w,h}=nodeSize(n);return [n.x+w/2,n.y+h/2]}
 function drawArch(){
   const vp=$('#archVp');if(!vp)return;const A=archData();const v=ae.view;
   vp.setAttribute('transform',`translate(${v.x} ${v.y}) scale(${v.k})`);$('#archZoom').textContent=Math.round(v.k*100)+'%';
   let h=`<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#archGrid)" class="bg"/>`;
-  A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=routeEdge(a,b,A);const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
+  const RT=routeAll(A);
+  A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
     h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"/>`;
     if(e.label){const [mx,my]=r.mid,w=e.label.length*6.3+14;h+=`<rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="6" class="elbg"/><text x="${mx}" y="${my+4}" text-anchor="middle" class="elt">${esc(e.label)}</text>`}
     h+=`</g>`});
@@ -2056,7 +2110,7 @@ function drawInspector(){
 }
 function worldPt(ev){const r=$('#archSvg').getBoundingClientRect();return {x:(ev.clientX-r.left-ae.view.x)/ae.view.k,y:(ev.clientY-r.top-ae.view.y)/ae.view.k}}
 const snapV=v=>ae.snap?Math.round(v/10)*10:v;
-function addNode(kind,x,y){pushHist();const n={id:uid('n'),label:{system:'System',subsystem:'New subsystem',component:'New component',external:'External'}[kind]||FDEF[kind]||'Block',kind,x,y};
+function addNode(kind,x,y){pushHist();const n={id:uid('n'),label:{system:'System',subsystem:'New subsystem',component:'New component',mech:'Mechanical part',emech:'Electro‑mechanical part',external:'External'}[kind]||FDEF[kind]||'Block',kind,x,y};
   if(x==null){const r=$('#archSvg').getBoundingClientRect();const off=archData().nodes.length%5*16;n.x=snapV((r.width/2-ae.view.x)/ae.view.k-70+off);n.y=snapV((r.height/2-ae.view.y)/ae.view.k-22+off)}
   archData().nodes.push(n);ae.sel={type:'node',id:n.id};saveCN();drawArch();drawInspector();const ta=$('#inLabel');if(ta){ta.focus();ta.select()}}
 function delSel(){const s=ae.sel;if(!s)return;const A=archData();pushHist();
