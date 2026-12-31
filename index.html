@@ -766,6 +766,8 @@ select.tinput{height:38px}
 .an.k-external .lbl{fill:var(--muted)}
 .an.sel .box{stroke:var(--ink);stroke-width:2.25}
 .an.k-system.sel .box{stroke:var(--ink)}
+.insp-body .seg.wide{display:flex;width:100%}
+.insp-body .seg.wide button{flex:1;justify-content:center}
 .wp{fill:var(--surface);stroke:var(--accent);stroke-width:2;cursor:move}
 .wp:hover{fill:var(--accent)}
 .ae.sel .hit{cursor:copy}
@@ -2106,7 +2108,7 @@ function drawArch(){
   let h=`<rect x="-5000" y="-5000" width="10000" height="10000" fill="url(#archGrid)" class="bg"/>`;
   const RT=routeAll(A);
   A.edges.forEach(e=>{const a=nodeById(e.from),b=nodeById(e.to);if(!a||!b)return;const r=RT.get(e.id);if(!r)return;const sel=ae.sel&&ae.sel.type==='edge'&&ae.sel.id===e.id;
-    h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"/>`;
+    h+=`<g class="ae ${sel?'sel':''}" data-edge="${e.id}"><path d="${r.d}" class="hit"/><path d="${r.d}" class="ln" marker-end="url(#${sel?'arrSel':'arr'})"${e.both?` marker-start="url(#${sel?'arrSel':'arr'})"`:''}/>`;
     if(sel&&e.pts)e.pts.forEach((q,i)=>{h+=`<circle cx="${q.x}" cy="${q.y}" r="6" class="wp" data-wp="${i}"><title>Drag to move · double-click to remove</title></circle>`});
     if(e.label){const [mx,my]=r.mid,w=e.label.length*6.3+14;h+=`<rect x="${mx-w/2}" y="${my-10}" width="${w}" height="20" rx="6" class="elbg"/><text x="${mx}" y="${my+4}" text-anchor="middle" class="elt">${esc(e.label)}</text>`}
     h+=`</g>`});
@@ -2135,9 +2137,10 @@ function drawInspector(){
     $$('input[name=inKind]',box).forEach(r=>r.addEventListener('change',()=>{pushHist();n.kind=r.value;saveCN();drawArch()}));return}
   if(s&&s.type==='edge'){const e=A.edges.find(x=>x.id===s.id);if(!e){ae.sel=null;return drawInspector()}const a=nodeById(e.from),b=nodeById(e.to);
     box.innerHTML=`<div class="panel-head"><h2>Connection</h2><button class="icon-btn" type="button" data-action="arch-del" aria-label="Delete connection" data-tip="Delete">${ic('i-trash')}</button></div><div class="insp-body">
-      <p class="insp-path"><b>${esc((a?.label||'').split('\n')[0])}</b>${ic('i-arrow')}<b>${esc((b?.label||'').split('\n')[0])}</b></p>
+      <p class="insp-path"><b>${esc((a?.label||'').split('\n')[0])}</b>${e.both?'<span aria-label="both ways">↔</span>':ic('i-arrow')}<b>${esc((b?.label||'').split('\n')[0])}</b></p>
       <label class="flabel" for="inEdge">Label <span>(optional)</span></label><input class="tinput" id="inEdge" placeholder="${isFlow()?'Yes, No, after 5 min…':'heat, data, contact face…'}">${isFlow()?`<div class="edge-quick">${['Yes','No'].map(l=>`<button class="btn btn-secondary" type="button" data-action="arch-elabel" data-l="${l}">${l}</button>`).join('')}</div>`:''}
-      <button class="btn btn-secondary" type="button" data-action="arch-rev" style="width:100%;margin-top:12px">${ic('i-sort')}Reverse direction</button>
+      <span class="flabel" style="margin-top:12px">Arrowheads</span><div class="seg wide" role="group" aria-label="Arrowheads"><button type="button" data-action="arch-both" data-v="0" aria-pressed="${!e.both}">One way</button><button type="button" data-action="arch-both" data-v="1" aria-pressed="${!!e.both}">Both ways</button></div>
+      ${e.both?'':`<button class="btn btn-secondary" type="button" data-action="arch-rev" style="width:100%;margin-top:12px">${ic('i-sort')}Reverse direction</button>`}
       <p class="insp-note">Drag the arrow to add a bend point it must pass through. Drag a point to move it; double‑click it to remove.</p>
       ${e.pts&&e.pts.length?`<button class="btn btn-secondary" type="button" data-action="arch-unbend" style="width:100%">${ic('i-reset')}Reset path (${e.pts.length} bend point${e.pts.length===1?'':'s'})</button>`:''}</div>`;
     const ip=$('#inEdge');ip.value=e.label||'';ip.addEventListener('focus',()=>pushHist(),{once:true});ip.addEventListener('input',()=>{e.label=ip.value;saveCN();drawArch()});return}
@@ -2187,7 +2190,7 @@ function initArch(){
       const ids=archData().nodes.filter(n=>{const B=box(n);return B.x<x1&&B.x+B.w>x0&&B.y<y1&&B.y+B.h>y0}).map(n=>n.id);
       ae.sel=ids.length>1?{type:'multi',ids}:ids.length?{type:'node',id:ids[0]}:null;drawArch();drawInspector()}
     if(d.mode==='link'){ae.temp=null;const el=document.elementFromPoint(ev.clientX,ev.clientY);const tn=el&&el.closest&&el.closest('[data-node]');
-      if(tn&&tn.dataset.node!==d.from){const A=archData();if(A.edges.some(e=>e.from===d.from&&e.to===tn.dataset.node))toast('Those blocks are already connected','info');else{pushHist();const e={id:uid('e'),from:d.from,to:tn.dataset.node,label:''};A.edges.push(e);ae.sel={type:'edge',id:e.id};saveCN();drawInspector()}}
+      if(tn&&tn.dataset.node!==d.from){const A=archData();const rev=A.edges.find(e=>e.from===tn.dataset.node&&e.to===d.from&&!e.both);if(A.edges.some(e=>e.from===d.from&&e.to===tn.dataset.node))toast('Those blocks are already connected','info');else if(rev){pushHist();rev.both=true;ae.sel={type:'edge',id:rev.id};saveCN();drawInspector();toast('Made that arrow two-way','success',{label:'Undo',run:()=>undoArch(false)})}else{pushHist();const e={id:uid('e'),from:d.from,to:tn.dataset.node,label:''};A.edges.push(e);ae.sel={type:'edge',id:e.id};saveCN();drawInspector()}}
       drawArch()}};
   svg.addEventListener('pointerup',end);svg.addEventListener('pointercancel',end);
   svg.addEventListener('dblclick',ev=>{const t=ev.target;const wp=t.closest('[data-wp]'),ed0=t.closest('[data-edge]');if(wp&&ed0){const e=archData().edges.find(x=>x.id===ed0.dataset.edge);if(e&&e.pts){pushHist();e.pts.splice(+wp.dataset.wp,1);if(!e.pts.length)delete e.pts;saveCN();drawArch();drawInspector()}return}if(t.closest('[data-node]')){const ta=$('#inLabel');if(ta){ta.focus();ta.select()}return}if(t.closest('[data-edge]')){$('#inEdge')?.focus();return}const p=worldPt(ev);addNode(isFlow()?'action':'component',snapV(p.x-65),snapV(p.y-22))});
@@ -3054,6 +3057,7 @@ document.addEventListener('click',e=>{
     case 'arch-add':addNode(a.dataset.kind);break;
     case 'arch-del':delSel();break;
     case 'arch-dup':{const n=nodeById(ae.sel&&ae.sel.id);if(!n)break;pushHist();const c=Object.assign({},n,{id:uid('n'),x:n.x+30,y:n.y+30});archData().nodes.push(c);ae.sel={type:'node',id:c.id};saveCN();drawArch();drawInspector();break}
+    case 'arch-both':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;const v=a.dataset.v==='1';if(!!ed.both===v)break;pushHist();if(v)ed.both=true;else delete ed.both;saveCN();drawArch();drawInspector();break}
     case 'arch-unbend':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed||!ed.pts)break;pushHist();delete ed.pts;saveCN();drawArch();drawInspector();break}
     case 'arch-rev':{const ed=archData().edges.find(x=>x.id===(ae.sel&&ae.sel.id));if(!ed)break;pushHist();[ed.from,ed.to]=[ed.to,ed.from];if(ed.pts)ed.pts.reverse();saveCN();drawArch();drawInspector();break}
     case 'arch-undo':undoArch(false);break;
