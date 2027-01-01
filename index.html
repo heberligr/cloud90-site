@@ -1794,6 +1794,12 @@ function viewCalendar(){
 const repToday=()=>CNFeed.bostonToday(),winEnd=()=>CNFeed.winEnd(repToday()),repDays=CNFeed.repDays;
 const occursOn=(e,day)=>CNFeed.occursOn(e,day,repToday()),nextOcc=(e,from)=>CNFeed.nextOcc(e,from,repToday());
 const DOW=[1,2,3,4,5,6,0],dowName=(i,f)=>new Date(2024,0,7+i).toLocaleDateString(undefined,{weekday:f||'short'});
+/* Upcoming from this moment: today's timed events drop off once they end (no end time: an hour after they start),
+   and a repeating event then shows its next date. All-day events stay for the whole day. */
+function upcomingNow(now){const td=todayY(),hm=pad(now.getHours())+':'+pad(now.getMinutes());
+  const over=e=>{if(!e.start)return false;const en=e.end&&e.end>e.start?e.end:addMin(e.start,60);return en<=hm};
+  return cn.events.map(e=>{let d=nextOcc(e,td);if(d===td&&over(e))d=nextOcc(e,addDays(td,1));return d?Object.assign({},e,{date:d}):null}).filter(Boolean)
+    .sort((a,b)=>{const k=e=>e.date+(e.start||(e.date===td?'~':''));const x=k(a),y=k(b);return x<y?-1:x>y?1:0})}
 function upcomingOcc(from){return cn.events.map(e=>{const d=nextOcc(e,from);return d?Object.assign({},e,{date:d}):null}).filter(Boolean)}
 const repLabel=e=>!e.repeat?'':e.stopped?'Repeat ended':e.repeat==='daily'?'Repeats daily':'Repeats weekly · '+DOW.filter(i=>repDays(e).includes(i)).map(i=>dowName(i)).join(', ');
 function eventsOn(day){return cn.events.filter(e=>occursOn(e,day)&&!(e.type==='deadline'&&cn.tasks.some(t=>t.due===day&&t.title===e.title))).sort((a,b)=>(a.start||'').localeCompare(b.start||''))}
@@ -2264,7 +2270,7 @@ function viewHomeTL(){
   const now=new Date();const hr=now.getHours();const greet=hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
   const date=now.toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});const p=CNP();
   const o=openTasks().sort(taskSort);const late=o.filter(t=>taskBucket(t)==='overdue').length;const td=todayY();
-  const up=upcomingOcc(td).sort((a,b)=>(a.date+(a.start||'')).localeCompare(b.date+(b.start||'')));
+  const up=upcomingNow(now);
   const R=cn.roles||[];const filled=R.filter(r=>r.assignee).length;const A=cn.arch||{nodes:[]};const {done,total}=qProgress(p);
   return `<div class="view">
   <header class="page-head"><div><h1 id="pageTitle" tabindex="-1">${greet}, Ryan</h1><p class="sub">${esc(date)} · Technical lead, Cloud Ninety</p></div>
@@ -2525,6 +2531,9 @@ function syncRerender(){
   sync.pend=false;if(['home','tasks','calendar','roles','architecture','interactions','members'].includes(route.view))refresh();else renderShell();
 }
 setInterval(()=>{if(sync.pend)syncRerender()},1500);
+// keep Home's "Next event" current as the day goes on
+let homeLast='';
+setInterval(()=>{if(route.view!=='home'||modalEl||document.visibilityState!=='visible')return;const h=viewHomeTL();if(h!==homeLast){homeLast=h;app.innerHTML=h;const v=$('.view',app);if(v)v.style.animation='none'}},60000);
 
 /* ---- First run ---- */
 const localHasData=()=>cn.tasks.length+cn.events.length+(cn.roles||[]).length+COLS.nodes.get().length+(prefs.members||[]).length;
