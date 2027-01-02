@@ -1831,7 +1831,7 @@ function eventModal(e,date,day){
     <div class="modal-head"><h2 id="mTitle">${e?'Edit event':'New event'}</h2><button type="button" class="icon-btn" data-m="x" aria-label="Close">${ic('i-x')}</button></div>
     <div class="modal-body">
       <label class="flabel" for="fTitle">Title</label><input class="tinput" id="fTitle" placeholder="Team sync, client check‑in, build night…"><p class="ferr" id="fErr" aria-live="polite"></p>
-      <div class="frow three"><div><label class="flabel" for="fDate">Date</label><input class="tinput" id="fDate" type="date"></div><div><label class="flabel" for="fStart">Start</label><input class="tinput" id="fStart" type="time"></div><div><label class="flabel" for="fEnd">End</label><input class="tinput" id="fEnd" type="time"></div></div>
+      <div class="frow three"><div><label class="flabel" for="fDate">Date</label><input class="tinput" id="fDate" type="date"></div><div><label class="flabel" for="fStart">Start</label><input class="tinput" id="fStart" type="time" step="900"></div><div><label class="flabel" for="fEnd">End</label><input class="tinput" id="fEnd" type="time" step="900"></div></div>
       <label class="check-row" style="margin:4px 0 12px"><input type="checkbox" id="fRepOn"><span class="cbox">${ic('i-check')}</span><span><b>Repeat</b><small id="fRepHint"></small></span></label>
       <div id="fRepBox"><div class="frow"><div><label class="flabel" for="fRep">How often</label><select class="tinput" id="fRep"><option value="weekly">Every week</option><option value="daily">Every day</option></select></div><div><label class="flabel" for="fUntil">Ends <span>(optional)</span></label><input class="tinput" id="fUntil" type="date"></div></div>
       <div id="fDaysW" style="margin-bottom:16px"><span class="flabel">On</span><div class="type-pick" role="group" aria-label="Repeat on">${DOW.map(i=>`<label><input type="checkbox" name="fDay" value="${i}"><span>${dowName(i)}</span></label>`).join('')}</div></div></div>
@@ -1851,7 +1851,11 @@ function eventModal(e,date,day){
     const durOf=()=>evtType((el.querySelector('input[name=fType]:checked')||{}).value)[3];
     const hint=()=>{const m=durOf(),st=$('#fStart',el).value,en=$('#fEnd',el).value;$('#fDurHint',el).textContent=!m?'':!st?`${m}‑minute slot: pick a start time and the end time fills in.`:en===addMin(st,m)?`${m}‑minute slot: ends at ${fmtTime(en)}. You can still change the end time.`:`Custom end time. A ${m}‑minute slot would end at ${fmtTime(addMin(st,m))}.`};
     const setEnd=()=>{const m=durOf(),st=$('#fStart',el).value;if(m&&st)$('#fEnd',el).value=addMin(st,m);hint()};$('#fEnd',el).addEventListener('input',hint);$('#fEnd',el).addEventListener('change',hint);
-    el.querySelectorAll('input[name=fType]').forEach(r=>r.addEventListener('change',setEnd));$('#fStart',el).addEventListener('input',setEnd);$('#fStart',el).addEventListener('change',setEnd);
+    el.querySelectorAll('input[name=fType]').forEach(r=>r.addEventListener('change',setEnd));$('#fStart',el).addEventListener('input',setEnd);
+    // an empty time box starts on a whole hour (the next one), not on the current minute
+    const nextHr=()=>pad(Math.min(23,new Date().getHours()+1))+':00';
+    $('#fStart',el).addEventListener('pointerdown',()=>{const f=$('#fStart',el);if(!f.value){f.value=nextHr();setEnd()}});
+    $('#fEnd',el).addEventListener('pointerdown',()=>{const f=$('#fEnd',el),st=$('#fStart',el).value;if(!f.value){f.value=st?addMin(st,60):nextHr();hint()}});$('#fStart',el).addEventListener('change',setEnd);
     hint();
     const d=el.querySelector('[data-m=del]');if(d)d.onclick=()=>{closeModal();const i=cn.events.findIndex(x=>x.id===e.id);const [x]=cn.events.splice(i,1);saveCN();refresh();toast(`Deleted “${x.title}”`,'info',{label:'Undo',run:()=>{cn.events.splice(i,0,x);saveCN();refresh()}})};
     $('#fForm',el).addEventListener('submit',ev=>{ev.preventDefault();const title=$('#fTitle',el).value.trim(),date=$('#fDate',el).value;
